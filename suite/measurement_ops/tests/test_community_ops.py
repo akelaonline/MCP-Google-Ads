@@ -150,3 +150,20 @@ def test_readonly_token_cannot_be_used_for_writes(monkeypatch):
     monkeypatch.setenv("GTM_ENABLE_WRITES", "true")
     with pytest.raises(RuntimeError, match="GTM_WRITER_REFRESH_TOKEN"):
         GoogleTagManagerWriter.from_env()
+
+
+def test_full_offline_demo(monkeypatch):
+    import socket
+
+    from mkt_measurement_ops.demo import run
+
+    def forbid(*args, **kwargs):
+        raise AssertionError("Network access during demo")
+
+    monkeypatch.setattr(socket.socket, "connect", forbid)
+    monkeypatch.setattr(socket, "getaddrinfo", forbid)
+    report = run()
+    assert report["simulation"] and report["restored"] == "4"
+    assert report["monitor"]["live_version"] == "5"
+    assert report["monitor"]["missing_events"] == []
+    assert report["monitor"]["missing_or_paused"] == []

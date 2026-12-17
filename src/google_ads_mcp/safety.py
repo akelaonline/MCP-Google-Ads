@@ -34,6 +34,7 @@ class RiskLevel(str, Enum):
 
 
 _SENSITIVE_TOOLS = {
+    "upload_conversion_data_manager",
     "upload_customer_match_members",
     "upload_customer_match_members_data_manager",
     "upload_user_data_small_batch",
@@ -318,7 +319,7 @@ class SafetyLayer:
             }
 
         action_id = uuid.uuid4().hex[:12]
-        if self._may_auto_approve(risk_level):
+        if tool_name != "upload_conversion_data_manager" and self._may_auto_approve(risk_level):
             result = self._run(
                 action_id,
                 tool_name,

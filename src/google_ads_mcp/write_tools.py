@@ -289,6 +289,7 @@ WRITE_TOOLS: frozenset[str] = frozenset(
         "update_user_access_role",
         "update_youtube_video_upload",
         "upload_call_conversion",
+        "upload_conversion_data_manager",
         "upload_customer_match_members",
         "upload_customer_match_members_data_manager",
         "upload_enhanced_conversion",

@@ -30,6 +30,7 @@ dev = [
 mkt-measurement-ops = "mkt_measurement_ops.server:main"
 measurement-release = "mkt_measurement_ops.release:main"
 measurement-monitor = "mkt_measurement_ops.monitor:main"
+measurement-demo = "mkt_measurement_ops.demo:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mkt_measurement_ops"]

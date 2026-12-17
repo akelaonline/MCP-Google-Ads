@@ -47,6 +47,8 @@ The guides above are in Spanish. ChatGPT supports MCP write tools; an instance
 configured READ_ONLY cannot edit. Local Claude Desktop servers do not appear in
 claude.ai merely because you use the same project. Optional GTM, GA4 and local monitoring use separate environments.
 [status](docs/MEASUREMENT_STATUS.md).
+[Community quickstart and offline rehearsal (Spanish)](docs/COMMUNITY_QUICKSTART.md)
+
 
 ---
 

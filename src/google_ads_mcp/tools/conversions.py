@@ -115,7 +115,7 @@ def register(mcp, ctx: AppContext) -> None:
         """Propose uploading an enhanced offline click conversion.
 
         Legacy eligible integrations only. New integrations since 2026-06-15
-        must use the Data Manager API for offline click and enhanced lead uploads.
+        use upload_conversion_data_manager for offline clicks and enhanced leads.
 
         The conversion action must be ENABLED and type ``UPLOAD_CLICKS``.
         Email and phone are normalized according to Google's enhanced-conversion
@@ -292,7 +292,7 @@ def register(mcp, ctx: AppContext) -> None:
         """Propose uploading an offline click conversion.
 
         Legacy eligible integrations only. New integrations since 2026-06-15
-        must use the Data Manager API for offline click and enhanced lead uploads.
+        use upload_conversion_data_manager for offline clicks and enhanced leads.
 
         The target conversion action must be ENABLED and type ``UPLOAD_CLICKS``.
         ``consent`` (``GRANTED``/``DENIED``) applies to both ad-data and
@@ -534,6 +534,22 @@ def _upload_click_conversion(service, customer_id: str, click_conversion):
     return response
 
 
+def _action_labels(raw: dict) -> dict:
+    from google.ads.googleads.v26.enums.types.conversion_action_status import (
+        ConversionActionStatusEnum,
+    )
+    from google.ads.googleads.v26.enums.types.conversion_action_type import (
+        ConversionActionTypeEnum,
+    )
+
+    action = {**raw, "type": raw.get("type", raw.get("type_"))}
+    for key, enum in (("type", ConversionActionTypeEnum.ConversionActionType),
+                      ("status", ConversionActionStatusEnum.ConversionActionStatus)):
+        if isinstance(action.get(key), int):
+            action[key] = enum(action[key]).name
+    return action
+
+
 def _ensure_upload_click_action(
     ctx: AppContext,
     customer_id: str,
@@ -550,7 +566,7 @@ def _ensure_upload_click_action(
         raise ValueError(
             f"Conversion action {conversion_action_id} was not found or is not accessible."
         )
-    action = rows[0].get("conversion_action", {})
+    action = _action_labels(rows[0].get("conversion_action", {}))
     if action.get("type") != "UPLOAD_CLICKS":
         raise ValueError(
             f"Conversion action {conversion_action_id} is type {action.get('type')!r}; "
@@ -705,7 +721,7 @@ def _ensure_upload_call_action(
         raise ValueError(
             f"Conversion action {conversion_action_id} was not found or is not accessible."
         )
-    action = rows[0].get("conversion_action", {})
+    action = _action_labels(rows[0].get("conversion_action", {}))
     if action.get("type") != "UPLOAD_CALLS":
         raise ValueError(
             f"Conversion action {conversion_action_id} is type {action.get('type')!r}; "
