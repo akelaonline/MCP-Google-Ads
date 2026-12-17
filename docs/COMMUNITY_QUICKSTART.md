@@ -53,3 +53,30 @@ Para programarlo en un equipo encendido, agregá una entrada en crontab con la r
 ```
 
 Las notificaciones de escritorio son opcionales y genéricas. Requieren una sesión gráfica con osascript en Mac o notify-send en Linux. Un cron sin sesión gráfica puede generar el informe aunque no aparezca el aviso. Verificá el primer día. Para detener el seguimiento quitá esa entrada. No se modifica el gasto ni se publica ninguna etiqueta desde los monitores.
+
+## 6. Laboratorio permanente de QA para GTM y GA4
+
+Desde la raíz del repositorio, con la instalación del paso 1, ejecutá la demo y solicitá un aviso de escritorio. Si elegiste otro prefijo, ajustá PY. Para una terminal sin escritorio omití --notify.
+
+```sh
+PY="$HOME/.google-community-mcp/measurement/bin/python"
+LAB=suite/measurement_ops/scripts/community_lab.py
+"$PY" "$LAB" --notify
+```
+
+La prueba local crea una sola vez ~/.google-mcp-community-qa/target.json con campos vacíos. Conserva tus valores al repetirla. Esperá la restauración simulada a la versión 4. El aviso «Community MCP» es una prueba. Verificá que aparezca en pantalla. El código de salida solo indica si el sistema aceptó la solicitud. No se programa ninguna tarea.
+
+### Prueba opcional con recursos exclusivos de QA
+
+1. Usá una identidad de Google dedicada con acceso únicamente a recursos de prueba. Creá un contenedor web GTM y una propiedad GA4, ambos con el nombre exacto **MCP Community QA**. Agregá un flujo web para un dominio de prueba bajo tu control. No hace falta instalar etiquetas ni generar visitas.
+2. En el proyecto de Google Cloud de prueba habilitá Tag Manager API y Google Analytics Admin API. Configurá el consentimiento y un cliente OAuth de escritorio. Guardá el JSON del cliente como ~/.google-mcp-community-qa/desktop.json con permisos 600. Usá una carpeta privada real, sin enlaces simbólicos. No copies tokens de otra instalación.
+3. Completá target.json conservando las comillas. account y container son los IDs numéricos de GTM. public_id comienza con GTM-. property y stream son los IDs numéricos de GA4. measurement_id comienza con G-. Revisá la selección antes de consultar. Los nombres se verifican después de leer los metadatos y por sí solos no garantizan el aislamiento.
+4. Desde la misma terminal, autorizá una vez cada servicio con la identidad de prueba. Los permisos son de lectura y quedan dentro del directorio de QA. Para repetir la verificación usá solo la última línea.
+
+```sh
+"$PY" "$LAB" --authorize gtm
+"$PY" "$LAB" --authorize ga4
+"$PY" "$LAB" --check-google
+```
+
+La verificación lee tres recursos por ID y se detiene ante una discrepancia. No lista cuentas, consulta Ads, publica ni envía eventos. Confirma la identidad de los recursos. La recepción de eventos y la restauración real requieren pruebas independientes.
