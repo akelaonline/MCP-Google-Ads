@@ -45,7 +45,7 @@ Built and maintained by **[Alejandro José · Akela](https://github.com/akelaonl
 
 The guides above are in Spanish. ChatGPT supports MCP write tools; an instance
 configured READ_ONLY cannot edit. Local Claude Desktop servers do not appear in
-claude.ai merely because you use the same project. GTM/GA4 remains a separate draft:
+claude.ai merely because you use the same project. Optional GTM, GA4 and local monitoring use separate environments.
 [status](docs/MEASUREMENT_STATUS.md).
 
 ---

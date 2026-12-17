@@ -114,6 +114,9 @@ def register(mcp, ctx: AppContext) -> None:
     ) -> dict:
         """Propose uploading an enhanced offline click conversion.
 
+        Legacy eligible integrations only. New integrations since 2026-06-15
+        must use the Data Manager API for offline click and enhanced lead uploads.
+
         The conversion action must be ENABLED and type ``UPLOAD_CLICKS``.
         Email and phone are normalized according to Google's enhanced-conversion
         rules and SHA-256 hashed locally; raw identifiers are never included in
@@ -287,6 +290,9 @@ def register(mcp, ctx: AppContext) -> None:
         custom_variables: list[dict] | None = None,
     ) -> dict:
         """Propose uploading an offline click conversion.
+
+        Legacy eligible integrations only. New integrations since 2026-06-15
+        must use the Data Manager API for offline click and enhanced lead uploads.
 
         The target conversion action must be ENABLED and type ``UPLOAD_CLICKS``.
         ``consent`` (``GRANTED``/``DENIED``) applies to both ad-data and

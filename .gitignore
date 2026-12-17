@@ -16,3 +16,7 @@ dist/
 build/
 .pytest_cache/
 .DS_Store
+
+# Private measurement reports and isolated installations
+/suite/measurement_ops/.local/
+/suite/measurement_ops/.venv*/

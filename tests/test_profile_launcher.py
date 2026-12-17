@@ -110,7 +110,7 @@ def test_concurrent_client_processes_have_distinct_pending_storage(tmp_path):
 def test_mode_autoapproval_and_database_mismatch_are_local_failures(tmp_path):
     root, values, save, env, command = profile(tmp_path)
     valid = subprocess.run(
-        command + ["--check"], env=env, capture_output=True, text=True
+        command + ["--check"], check=False, env=env, capture_output=True, text=True
     )
     assert valid.returncode == 0, valid.stderr
     for name, bad in [
@@ -122,7 +122,7 @@ def test_mode_autoapproval_and_database_mismatch_are_local_failures(tmp_path):
         values[name] = bad
         save()
         result = subprocess.run(
-            command + ["--check"], env=env, capture_output=True, text=True
+            command + ["--check"], check=False, env=env, capture_output=True, text=True
         )
         assert result.returncode != 0
         assert not list(root.rglob("*.started.json"))
@@ -134,7 +134,7 @@ def test_private_file_required(tmp_path):
     root, _values, _save, env, command = profile(tmp_path)
     (root / "ads.env").chmod(0o644)
     result = subprocess.run(
-        command + ["--check"], env=env, capture_output=True, text=True
+        command + ["--check"], check=False, env=env, capture_output=True, text=True
     )
     assert result.returncode != 0
     assert "0600" in result.stderr
