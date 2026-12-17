@@ -80,3 +80,14 @@ La prueba local crea una sola vez ~/.google-mcp-community-qa/target.json con cam
 ```
 
 La verificación lee tres recursos por ID y se detiene ante una discrepancia. No lista cuentas, consulta Ads, publica ni envía eventos. Confirma la identidad de los recursos. La recepción de eventos y la restauración real requieren pruebas independientes.
+
+### Si aparece PermissionError después de autorizar ambos servicios
+
+En la primera versión del laboratorio, la carpeta intermedia podía quedar con permisos 755. Si la carpeta de QA y sus subcarpetas son tuyas y no son enlaces simbólicos, corregí únicamente la carpeta intermedia y repetí la lectura. Conservá los dos permisos OAuth ya otorgados.
+
+```sh
+QA="$HOME/.google-mcp-community-qa"
+DIR="$QA/.mkt-measurement-ops"
+test -d "$QA" && test ! -L "$QA" && test -d "$DIR" && test ! -L "$DIR" &&
+  chmod 700 "$DIR" && "$PY" "$LAB" --check-google
+```

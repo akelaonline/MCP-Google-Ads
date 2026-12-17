@@ -93,3 +93,31 @@ def test_sdk_exact_reads(monkeypatch):
         monkeypatch.setattr(cls, "from_env", lambda value=client: value)
     lab.verify(DATA)
     assert calls == list(responses)
+
+
+def test_qa_private_before_consent(tmp_path, monkeypatch):
+    import os
+    import sys
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["community_lab.py", "--authorize", "gtm"])
+    root = tmp_path / ".google-mcp-community-qa"
+    lab.setup(root)
+    client = root / "desktop.json"
+    client.touch(mode=0o600)
+    run = MagicMock()
+    run.return_value.returncode = 0
+    monkeypatch.setattr(lab.subprocess, "run", run)
+    previous = os.umask(0o022)
+    try:
+        assert lab.main() == 0
+    finally:
+        os.umask(previous)
+    parent = root / ".mkt-measurement-ops"
+    assert parent.stat().st_mode & 0o777 == 0o700
+    assert (parent / "oauth").stat().st_mode & 0o777 == 0o700
+    assert run.call_args.kwargs["env"]["HOME"] == str(root)
+    parent.chmod(0o755)
+    with pytest.raises(PermissionError):
+        lab.main()
+    run.assert_called_once()

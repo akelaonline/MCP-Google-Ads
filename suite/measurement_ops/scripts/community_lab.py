@@ -75,6 +75,11 @@ def main():
     env["HOME"] = str(root)
     if args.authorize:
         client = private(root / "desktop.json")
+        # mkdir(parents=True) applies the explicit mode only to the leaf.
+        parent = root / ".mkt-measurement-ops"
+        for folder in (parent, parent / "oauth"):
+            folder.mkdir(mode=0o700, exist_ok=True)
+            private(folder)
         helper = Path(__file__).with_name("authorize_readonly.py")
         return subprocess.run(
             [sys.executable, str(helper), "--provider", args.authorize, "--client-secrets", str(client)],
