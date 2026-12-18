@@ -45,6 +45,8 @@ Creado y mantenido por **[Alejandro José · Akela](https://github.com/akelaonli
 
 ChatGPT admite herramientas MCP de escritura; una instancia en READ_ONLY no puede editar.
 Los servidores locales de Claude Desktop no aparecen en claude.ai por usar el mismo proyecto.
+[Asistente gráfico experimental · conectar Ads, GTM y GA4](docs/ASISTENTE.md)
+
 [Inicio rápido · instalación, demo sin credenciales y alertas](docs/COMMUNITY_QUICKSTART.md)
 
 [GTM, GA4 y monitoreo local opcional](docs/MEASUREMENT_STATUS.md) · candidato comunitario con entornos separados.

@@ -1,0 +1,64 @@
+# Conectar Google desde tu computadora
+
+Asistente experimental del PR #23. Usá un perfil de prueba mientras se valida el consentimiento real. Cada persona administra su proyecto y sus permisos. Podés conectar solo Analytics, solo Tag Manager, solo Ads o combinarlos. El sitio puede estar en cualquier hosting.
+
+## 1. Abrí el asistente
+
+Descargá y descomprimí el código del candidato desde GitHub. Necesitás Python 3.11 o posterior con venv y pip, Internet y unos 2 GB libres. Conservá juntos los archivos de la carpeta.
+
+- macOS · abrí `Instalar.command`. Si no se abre, desde la raíz del proyecto ejecutá `python3 -I scripts/community_wizard.py`.
+- Windows · abrí `Instalar.cmd` con el lanzador de Python instalado. También podés usar `py -3 -I scripts/community_wizard.py`.
+- Linux · desde la raíz ejecutá `python3 -I scripts/community_wizard.py`.
+
+Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Elegí los servicios y pulsá **Instalar y continuar**. El asistente descarga paquetes, crea entornos independientes y ejecuta una demo local si elegiste medición. Cada inicio crea un perfil nuevo al instalar.
+
+## 2. Prepará Google una vez
+
+Si ya tenés un cliente OAuth de escritorio, reutilizá su JSON y revisá las API habilitadas. No necesitás crear una cuenta de servicio ni copiar códigos de autorización.
+
+1. Elegí o creá [tu proyecto de Google Cloud](https://console.cloud.google.com/projectselector2/home/dashboard).
+2. Abrí la [biblioteca de API](https://console.cloud.google.com/apis/library). Habilitá únicamente lo que uses.
+
+   | Servicio | API |
+   | --- | --- |
+   | Ads | Google Ads API |
+   | GTM | Tag Manager API |
+   | GA4 | Google Analytics Admin API y Google Analytics Data API |
+
+3. En [Google Auth Platform](https://console.cloud.google.com/auth/overview) configurá nombre, correo de asistencia, audiencia y contacto. Para una app externa en pruebas agregá tu correo a los usuarios de prueba. Google puede pedirte volver a autorizar más adelante.
+4. En [Clientes](https://console.cloud.google.com/auth/clients) creá un cliente OAuth de tipo **Aplicación de escritorio**. Descargá el JSON al crearlo. Guardalo en una carpeta privada fuera del repositorio.
+5. Para Ads verificá el [nivel de acceso del proyecto](https://developers.google.com/google-ads/api/docs/access-levels). Con acceso de prueba usá cuentas de prueba.
+
+## 3. Conectá y elegí el alcance
+
+Elegí el JSON en el asistente. Pulsá **Conectar** para cada servicio y aceptá en Google con la cuenta correcta. Volvé al asistente después de cada autorización. La aplicación comprueba el acceso con una consulta de lectura.
+
+- **Ads** ofrece los IDs accesibles directamente. Marcá MCC solo si elegiste una cuenta administradora y querés incluir sus clientes habilitados. Google otorga un permiso amplio de Ads. El servidor local aplica solo lectura por defecto. Para editar tenés que marcar ambas casillas. Todas las autoaprobaciones siguen apagadas.
+- **GTM y GA4** solicitan permisos de lectura por separado. La cuenta de Google define qué recursos se pueden consultar. Usá una identidad con permisos limitados si trabajás con varios clientes.
+
+Pulsá **Verificar conexión**. El recuento de herramientas confirma el arranque local. No certifica el disparo de etiquetas ni la recepción de eventos. Si el sitio ya tiene GTM, verificá el ID instalado antes de copiar otro fragmento. Este proceso no modifica el hosting.
+
+## 4. Elegí dónde usarlo
+
+### Claude Desktop
+
+Abrí Claude una vez y cerralo completamente. En el último paso desplegá **Claude Desktop** y elegí **Agregar a Claude y guardar respaldo** en Mac o Windows. Volvé a abrir la app y creá un chat nuevo. Activá únicamente la conexión que querés probar. Si ya hay otra con el mismo nombre, el asistente conserva la anterior. Otros clientes locales pueden integrar las entradas de `mcpServers` de `mcp.json` respetando su formato.
+
+### ChatGPT
+
+1. Desplegá **ChatGPT**. Cada línea de comando corresponde a un servidor. Si elegiste ambos, Ads aparece primero y medición después.
+2. Seguí la [guía de túneles de OpenAI](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). Creá un túnel privado por servidor para el espacio autorizado. Configurá el cliente oficial con su ID, su clave de proyecto y el comando mostrado como `MCP_COMMAND`. El asistente no gestiona esa clave.
+3. Con el cliente conectado, agregá el servidor MCP en ChatGPT mediante **Túnel** y seleccioná el ID correspondiente. Estas conexiones locales no implementan OAuth adicional del MCP. Limitá el acceso al túnel a usuarios autorizados. Cualquier persona con acceso podría usar el perfil de Google conectado. Empezá con solo lectura.
+4. Dejá la computadora y el cliente del túnel activos mientras lo uses.
+
+### Primera prueba
+
+Pedí “Mostrame el resumen de la cuenta de Ads seleccionada, sin cambios”, “Listá las cuentas de Tag Manager” o “Preguntame qué propiedad de GA4 usar y consultá sus eventos en tiempo real”. Revisá la cuenta antes de cualquier operación.
+
+## Privacidad, errores y desinstalación
+
+- El asistente muestra la carpeta privada `~/google-mcp-…`. Los archivos de autorización contienen secretos en texto plano protegidos por permisos locales. No los subas a GitHub, chats ni carpetas compartidas. El archivo `mcp.json` contiene comandos y rutas locales.
+- Si falla la instalación, revisá Python, venv, pip, conexión y espacio disponible. Si Google deniega el acceso, comprobá usuario, API, permisos y proyecto. Si elegiste una identidad incorrecta, cerrá el asistente y creá otro perfil. No recargues la página durante la configuración.
+- **Cerrar el asistente** detiene la página local. El perfil permanece en disco. Una instalación interrumpida también puede dejar una carpeta parcial.
+- Para retirarlo, detené el túnel, quitá solo las entradas correspondientes del cliente y cerralo. Identificá la carpeta por la ruta de `launch.py` en la configuración. Conservá la auditoría si la necesitás y eliminá solo ese perfil. Revisá [las conexiones de Google](https://myaccount.google.com/connections) antes de revocar permisos que puedan usar otras instalaciones.
+- La instalación manual, el monitoreo y Data Manager tienen su [guía separada](COMMUNITY_QUICKSTART.md). El asistente no programa tareas ni publica contenedores.

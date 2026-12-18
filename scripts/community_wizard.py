@@ -1,0 +1,588 @@
+"""Community desktop setup. Run from a trusted source checkout with Python 3.11+."""
+
+import asyncio
+import base64
+import csv
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import venv
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve()
+ROOT = HERE.parents[1]
+SCOPES = {"ads": "adwords", "gtm": "tagmanager.readonly", "ga4": "analytics.readonly"}
+TOKEN = "https://oauth2.googleapis.com/token"
+AUTH = "https://accounts.google.com/o/oauth2/auth"
+
+
+class SetupError(Exception):
+    """Fixed messages safe to show in the UI."""
+
+
+def environment():
+    exclude = (
+        "GOOGLE_",
+        "GA4_",
+        "GTM_",
+        "MEASUREMENT_",
+        "PYTHON",
+        "OAUTHLIB_",
+        "OPENAI_",
+        "CONTROL_PLANE_",
+        "FASTMCP_",
+    )
+    return {
+        k: v for k, v in os.environ.items() if not k.upper().startswith(exclude)
+    } | {"FASTMCP_CHECK_FOR_UPDATES": "off"}
+
+
+def write(path, data):
+    with open(
+        path, "x", encoding="utf-8", opener=lambda p, f: os.open(p, f, 0o600)
+    ) as out:
+        json.dump(data, out, indent=2)
+
+
+def create_home():
+    home = Path(tempfile.mkdtemp(prefix="google-mcp-", dir=Path.home()))
+    if os.name == "nt":
+        system = Path(os.environ["SystemRoot"]) / "System32"
+        identity = subprocess.check_output(
+            [system / "whoami.exe", "/user", "/fo", "csv", "/nh"]
+        )
+        sid = next(csv.reader([identity.decode("ascii", errors="replace")]))[-1]
+        if not re.fullmatch(r"S-[0-9-]+", sid):
+            raise SetupError("No se pudo identificar al usuario de Windows.")
+        subprocess.run(
+            [
+                system / "icacls.exe",
+                home,
+                "/inheritance:r",
+                "/grant:r",
+                f"*{sid}:(OI)(CI)F",
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+    shutil.copyfile(HERE, home / "launch.py")
+    return home
+
+
+def python_for(home, kind):
+    return home / kind / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def desktop(raw):
+    try:
+        obj = json.loads(raw)["installed"]
+        cid, secret = obj["client_id"], obj["client_secret"]
+        if not all(isinstance(v, str) and v.strip() for v in (cid, secret)):
+            raise ValueError
+        if not cid.endswith(".apps.googleusercontent.com") or obj["token_uri"] != TOKEN:
+            raise ValueError
+        if obj["auth_uri"] not in (
+            AUTH,
+            "https://accounts.google.com/o/oauth2/v2/auth",
+        ):
+            raise ValueError
+    except (KeyError, ValueError, TypeError):
+        raise SetupError(
+            "Elegí el JSON de un cliente OAuth de escritorio de Google Cloud."
+        ) from None
+    return {"client_id": cid, "client_secret": secret, "token_uri": TOKEN}
+
+
+def grant(home, provider):
+    return home / f"{provider}-grant.json"
+
+
+def authorize(home, provider, raw):
+    from google_auth_oauthlib.flow import InstalledAppFlow
+
+    client = desktop(raw)
+    cfg = {"installed": dict(client, auth_uri=AUTH, redirect_uris=["http://localhost"])}
+    scope = "https://www.googleapis.com/auth/" + SCOPES[provider]
+    flow = InstalledAppFlow.from_client_config(
+        cfg, scopes=[scope], autogenerate_code_verifier=True
+    )
+    creds = flow.run_local_server(
+        host="127.0.0.1",
+        port=0,
+        prompt="consent",
+        access_type="offline",
+        authorization_prompt_message=None,
+        timeout_seconds=300,
+        success_message="Volvé al asistente para comprobar la conexión. Podés cerrar esta pestaña.",
+    )
+    if not creds.refresh_token or set(
+        getattr(creds, "granted_scopes", None) or creds.scopes or []
+    ) != {scope}:
+        raise SetupError(
+            "Google no devolvió la autorización esperada. Revisá los permisos."
+        )
+    write(
+        grant(home, provider),
+        dict(client, refresh_token=creds.refresh_token, scopes=[scope]),
+    )
+
+
+def check_access(home, provider):
+    if provider == "ads":
+        from google.ads.googleads.client import GoogleAdsClient
+
+        from google_ads_mcp.client import GOOGLE_ADS_API_VERSION
+
+        data = json.loads(grant(home, provider).read_text())
+        cfg = {k: data[k] for k in ("refresh_token", "client_id", "client_secret")}
+        client = GoogleAdsClient.load_from_dict(
+            dict(cfg, use_proto_plus=True), version=GOOGLE_ADS_API_VERSION
+        )
+        result = client.get_service("CustomerService").list_accessible_customers(
+            timeout=30
+        )
+        ids = sorted(
+            {
+                r.split("/")[-1]
+                for r in result.resource_names
+                if re.fullmatch(r"customers/[0-9]{10}", r)
+            }
+        )
+        if not ids:
+            raise SetupError(
+                "Ads no devolvió cuentas directas. Revisá el usuario y el nivel del proyecto."
+            )
+        return ids
+    from googleapiclient.discovery import build
+    from mkt_measurement_ops.credentials import load_readonly_credentials
+
+    api, version = (
+        ("tagmanager", "v2") if provider == "gtm" else ("analyticsadmin", "v1beta")
+    )
+    client = build(
+        api,
+        version,
+        credentials=load_readonly_credentials(provider),
+        cache_discovery=False,
+    )
+    resource = client.accounts() if provider == "gtm" else client.accountSummaries()
+    result = resource.list().execute()
+    if not result.get("account" if provider == "gtm" else "accountSummaries"):
+        raise SetupError("No hay recursos visibles para este servicio y usuario.")
+    return True
+
+
+def isolate(home):
+    env = environment()
+    env.update(
+        HOME=str(home),
+        USERPROFILE=str(home),
+        MEASUREMENT_OPS_DB=str(home / "measurement.db"),
+    )
+    for service in ("gtm", "ga4"):
+        env[service.upper() + "_GOOGLE_CREDENTIALS_FILE"] = str(grant(home, service))
+    os.environ.clear()
+    os.environ.update(env)
+    os.chdir(home)
+
+
+def ads_env(home, profile):
+    customer = profile["customer"]
+    if not re.fullmatch("[0-9]{10}", customer):
+        raise ValueError("Invalid account")
+    manager = profile["manager"] is True
+    data = json.loads(grant(home, "ads").read_text())
+    values = {
+        k.upper(): data[k] for k in ("refresh_token", "client_id", "client_secret")
+    }
+    values.update(
+        LOGIN_CUSTOMER_ID=customer if manager else "",
+        MCP_ALLOWED_CUSTOMER_IDS="" if manager else customer,
+        MCP_ALLOWED_MANAGER_IDS=customer if manager else "",
+        MCP_REQUIRE_CUSTOMER_ALLOWLIST="true",
+        MCP_TRANSPORT="stdio",
+        MCP_ALLOW_INSECURE_HTTP="false",
+        MCP_READ_ONLY="false" if profile["editor"] is True else "true",
+        MCP_AUDIT_DB=str(home / "audit.db"),
+        MCP_ENV_FILE=str(home / "no-env"),
+        MCP_PENDING_ENCRYPTION_KEY=json.loads((home / "key.json").read_text()),
+    )
+    for suffix in ("", "_SPEND", "_SENSITIVE", "_DESTRUCTIVE"):
+        values["MCP_AUTO_APPROVE" + suffix] = "false"
+    return {"GOOGLE_ADS_" + k: v for k, v in values.items()}
+
+
+def launch(home, kind):
+    sys.argv = sys.argv[:1]
+    profile = json.loads((home / "profile.json").read_text())
+    if kind not in profile["servers"]:
+        raise ValueError("Unknown profile")
+    if kind == "ads":
+        os.environ.update(ads_env(home, profile))
+        from google_ads_mcp.server import main
+    else:
+        from mkt_measurement_ops.server import main
+    main()
+
+
+async def probe(kind):
+    from fastmcp import Client
+    from fastmcp.client.transports import StdioTransport
+
+    transport = StdioTransport(
+        command=sys.executable, args=["-I", str(HERE), "serve", kind]
+    )
+    async with Client(transport) as client:
+        tools = await client.list_tools()
+    expected = "get_account_summary" if kind == "ads" else "gtm_get_web_snippet"
+    if expected not in {t.name for t in tools}:
+        raise RuntimeError
+    return len(tools)
+
+
+def child(task, provider):
+    home = HERE.parent
+    os.umask(0o077)
+    isolate(home)
+    if task == "serve":
+        launch(home, provider)
+        return
+    try:
+        if task == "connect":
+            if not grant(home, provider).exists():
+                authorize(home, provider, sys.stdin.buffer.read().decode("utf-8"))
+            print(json.dumps(check_access(home, provider)))
+        elif task == "demo":
+            from mkt_measurement_ops.demo import run
+
+            if run()["restored"] != "4":
+                raise RuntimeError
+            print("true")
+        elif task == "verify":
+            print(json.dumps(asyncio.run(probe(provider))))
+    except SetupError as error:
+        print(json.dumps({"error": str(error)}))
+    except Exception as error:  # noqa: BLE001 - keep provider details out of the browser
+        print(
+            json.dumps(
+                {
+                    "error": f"Falló {provider} ({type(error).__name__}). Revisá permisos, API y conexión."
+                }
+            )
+        )
+
+
+def install(home, kind):
+    exe = python_for(home, kind)
+    if (home / (kind + ".ready")).is_file():
+        return
+    source, extras = (
+        (ROOT, "auth")
+        if kind == "ads"
+        else (ROOT / "suite" / "measurement_ops", "oauth,web")
+    )
+    venv.EnvBuilder(with_pip=True).create(home / kind)
+    for args in (["install", "--no-compile", f"{source}[{extras}]"], ["check"]):
+        subprocess.run(
+            [exe, "-I", "-m", "pip", "--disable-pip-version-check", *args],
+            env=environment(),
+            cwd=home,
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=900,
+        )
+    write(home / (kind + ".ready"), True)
+
+
+def worker(home, task, provider, raw=""):
+    kind = "ads" if provider == "ads" else "measurement"
+    result = subprocess.run(
+        [python_for(home, kind), "-I", home / "launch.py", task, provider],
+        input=raw.encode(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        env=environment(),
+        cwd=home,
+        timeout=360,
+        check=True,
+    )
+    data = json.loads(result.stdout.splitlines()[-1])
+    if isinstance(data, dict):
+        raise SetupError(data["error"])
+    return data
+
+
+def commands(home, profile):
+    return {
+        "mcpServers": {
+            (
+                "community-ads-editor"
+                if kind == "ads" and profile["editor"]
+                else "community-" + kind
+            ): {
+                "command": str(python_for(home, kind)),
+                "args": ["-I", str(home / "launch.py"), "serve", kind],
+            }
+            for kind in profile["servers"]
+        }
+    }
+
+
+def claude_path():
+    if sys.platform == "darwin":
+        return (
+            Path.home()
+            / "Library/Application Support/Claude/claude_desktop_config.json"
+        )
+    if os.name == "nt" and os.environ.get("APPDATA"):
+        return Path(os.environ["APPDATA"]) / "Claude/claude_desktop_config.json"
+    return None
+
+
+def add_claude(target, config):
+    if (
+        not target
+        or not target.parent.is_dir()
+        or target.is_symlink()
+        or target.parent.is_symlink()
+    ):
+        raise SetupError("Abrí Claude Desktop una vez o usá la configuración manual.")
+    original = target.read_bytes() if target.exists() else None
+    try:
+        doc = json.loads(original) if original is not None else {}
+        servers = doc.setdefault("mcpServers", {})
+        if not isinstance(servers, dict):
+            raise TypeError
+    except (ValueError, TypeError, AttributeError):
+        raise SetupError(
+            "La configuración de Claude necesita revisión. No se modificó."
+        ) from None
+    if set(servers).intersection(config["mcpServers"]):
+        raise SetupError(
+            "Ya existe una conexión con ese nombre. Se conservó la configuración anterior."
+        )
+    servers.update(config["mcpServers"])
+    suffix = secrets.token_hex(6)
+    backup = target.with_name(target.name + "." + suffix + ".bak")
+    temp = target.with_name(target.name + "." + suffix + ".tmp")
+    try:
+        write(temp, doc)
+        if original is not None:
+            with open(backup, "xb", opener=lambda p, f: os.open(p, f, 0o600)) as out:
+                out.write(original)
+            if target.read_bytes() != original:
+                raise SetupError("Claude cambió su configuración. Volvé a intentar.")
+        elif target.exists():
+            raise SetupError("Claude cambió su configuración. Volvé a intentar.")
+        os.replace(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)
+    return {"backup": str(backup) if original is not None else None}
+
+
+class Wizard:
+    def __init__(self):
+        self.home = None
+        self.connected = {}
+        self.profile = None
+        self.verified = False
+        self.selected = None
+        self.lock = threading.Lock()
+        self.ready = False
+
+    def kinds(self):
+        return (["ads"] if "ads" in self.selected else []) + (
+            ["measurement"] if set(self.selected) - {"ads"} else []
+        )
+
+    def act(self, request):
+        op = request["op"]
+        if op == "install":
+            selected = request["services"]
+            if (
+                not isinstance(selected, list)
+                or not selected
+                or any(s not in SCOPES for s in selected)
+            ):
+                raise SetupError("Elegí al menos un servicio.")
+            if self.selected and selected != self.selected:
+                raise SetupError("Abrí otro asistente para cambiar la selección.")
+            self.selected = selected
+            self.home = self.home or create_home()
+            for kind in self.kinds():
+                install(self.home, kind)
+            if "measurement" in self.kinds():
+                worker(self.home, "demo", "measurement")
+            self.ready = True
+            return {"home": str(self.home)}
+        if not self.ready:
+            raise SetupError("Instalá primero los servicios.")
+        if op == "connect":
+            provider = request["provider"]
+            if provider not in self.selected or self.profile:
+                raise SetupError("Servicio fuera del perfil.")
+            raw = request["client"]
+            desktop(raw)
+            if provider not in self.connected:
+                self.connected[provider] = worker(self.home, "connect", provider, raw)
+            return {"accounts": self.connected.get("ads", [])}
+        if op == "finish":
+            if set(self.connected) != set(self.selected):
+                raise SetupError("Completá las conexiones.")
+            customer = request.get("customer", "")
+            editor = request.get("mode") == "editor"
+            manager = request.get("manager") is True
+            if "ads" in self.selected:
+                if customer not in self.connected["ads"]:
+                    raise SetupError("Seleccioná una cuenta de la lista.")
+                if editor and request.get("confirm") is not True:
+                    raise SetupError("Confirmá que querés un perfil editor.")
+            else:
+                customer, editor, manager = "", False, False
+            profile = {
+                "customer": customer,
+                "manager": manager,
+                "editor": editor,
+                "servers": self.kinds(),
+            }
+            if self.profile is not None and profile != self.profile:
+                raise SetupError(
+                    "Perfil ya guardado. Abrí otro asistente para cambiarlo."
+                )
+            if not self.profile:
+                if "ads" in self.selected:
+                    write(
+                        self.home / "key.json",
+                        base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
+                    )
+                write(self.home / "profile.json", profile)
+                self.profile = profile
+                write(self.home / "mcp.json", commands(self.home, profile))
+            counts = {s: worker(self.home, "verify", s) for s in self.kinds()}
+            self.verified = True
+            config = commands(self.home, self.profile)
+            join = subprocess.list2cmdline if os.name == "nt" else shlex.join
+            tunnels = [
+                join([entry["command"], *entry["args"]])
+                for entry in config["mcpServers"].values()
+            ]
+            return {
+                "config": config,
+                "counts": counts,
+                "home": str(self.home),
+                "tunnels": tunnels,
+                "claude": claude_path() is not None,
+            }
+        if op == "claude" and self.verified and request.get("confirm") is True:
+            return add_claude(claude_path(), commands(self.home, self.profile))
+        raise SetupError("Acción desconocida.")
+
+
+def serve():
+    os.umask(0o077)
+    wizard = Wizard()
+    token = secrets.token_urlsafe(32)
+    page = HERE.with_suffix(".html").read_bytes()
+    finished = threading.Event()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def send_data(self, status, data=b"", mime="application/json"):
+            self.send_response(status)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; "
+                "frame-ancestors 'none'; form-action 'none'",
+            )
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.headers.get("Host") != host or self.path != "/":
+                return self.send_data(404)
+            self.send_data(200, page, "text/html")
+
+        def do_POST(self):
+            if (
+                self.headers.get("Host") != host
+                or self.path != "/action"
+                or self.headers.get("Origin") != origin
+                or self.headers.get("Content-Type") != "application/json"
+                or not secrets.compare_digest(
+                    self.headers.get("X-Setup", "").encode(), token.encode()
+                )
+            ):
+                return self.send_data(403)
+            if not wizard.lock.acquire(False):
+                return self.send_data(409)
+            data = None
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 65536:
+                    return self.send_data(413)
+                self.connection.settimeout(10)
+                data = json.loads(self.rfile.read(size))
+                if data["op"] == "close":
+                    result = {}
+                else:
+                    result = wizard.act(data)
+            except SetupError as exc:
+                result = {"error": str(exc)}
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                result = {
+                    "error": "Proceso incompleto. Revisá conexión, espacio libre, Python y permisos."
+                }
+            except Exception as exc:  # noqa: BLE001 - keep provider details out of the browser
+                result = {
+                    "error": "No se pudo completar el paso ("
+                    + type(exc).__name__
+                    + ")."
+                }
+            finally:
+                wizard.lock.release()
+            self.send_data(200, json.dumps(result).encode())
+            if isinstance(data, dict) and data.get("op") == "close":
+                finished.set()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as http:
+        host = "127.0.0.1:" + str(http.server_port)
+        origin = "http://" + host
+        url = origin + "/#" + token
+        http.timeout = 1
+        if not webbrowser.open(url):
+            print(
+                "Abrí esta dirección privada en tu navegador local. No la compartas.",
+                url,
+                flush=True,
+            )
+        deadline = time.monotonic() + 3600
+        while not finished.is_set() and (
+            time.monotonic() < deadline or wizard.lock.locked()
+        ):
+            http.handle_request()
+
+
+if __name__ == "__main__":
+    if HERE.name == "launch.py" and len(sys.argv) == 3:
+        child(*sys.argv[1:])
+    else:
+        serve()

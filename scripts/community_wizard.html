@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google MCP · Asistente local</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#122344;font:16px/1.5 system-ui,sans-serif}
+header,main{width:min(92%,850px);margin:auto}header,footer,button,label{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;padding:32px 0 42px}header b{letter-spacing:-.5px;font-size:19px}
+i{display:inline-block;background:#166955;width:10px;height:10px;border-radius:50%;margin-right:7px}
+small,span,p{color:#53617a}small{font-size:13px}nav{display:flex;gap:10px;margin:0 0 20px}nav span{flex:1;border-top:4px solid #d9dfeb;padding-top:10px;font-weight:600;font-size:14px}nav .on{border-color:#2356cc;color:#174abe}
+article{background:white;border:1px solid #dde3ee;border-radius:20px;box-shadow:0 10px 35px #172c5a09;padding:clamp(20px,5vw,44px)}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;letter-spacing:-1px;margin:0 0 12px}h2{font-size:18px;margin:24px 0 10px}p{margin:0 0 22px}
+label{border-radius:12px;border:1px solid #dae1ee;margin:10px 0;padding:16px;cursor:pointer}label:has(input:checked){border-color:#3863c8;background:#f5f8ff}
+label span{display:block;font-size:14px;margin-top:3px}input[type=checkbox]{accent-color:#194ec9;width:19px;height:19px;flex-shrink:0}
+button,select,input[type=file]{font:inherit;border-radius:9px;padding:12px 18px;max-width:100%}button{border:0;background:#1d4ec3;color:white;font-weight:600;cursor:pointer}
+button:hover{background:#10399c}button:disabled{opacity:.55;cursor:wait}footer{justify-content:space-between;flex-wrap:wrap;margin-top:24px}
+a{color:#194ba9}details{margin-top:19px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f4fa;padding:14px;border-radius:10px;font-size:13px}
+#msg{font-weight:600;margin:13px 0;overflow-wrap:anywhere}#msg.error{color:#ac2d26}#msg.busy:before{content:"";display:inline-block;width:13px;height:13px;border:2px solid #c1d3ff;border-top-color:#154fcb;border-radius:50%;animation:spin 1s linear infinite;margin-right:10px}
+@keyframes spin{to{transform:rotate(360deg)}}.hint{background:#f1f6ff;border-radius:10px;padding:14px;color:#2c487e;font-size:14px}
+[hidden]{display:none!important}#home{overflow-wrap:anywhere}input[type=file],select{border:1px solid #b8c5de;width:100%;background:white}#quit{font-size:14px;background:transparent;color:#3e516f;margin:15px auto}
+@media(max-width:530px){header{padding:20px 0}nav span{font-size:12px}button{width:100%;justify-content:center}}
+</style></head>
+<body><header><b>Google MCP <span> / Community</span></b><small><i></i>Sesión local</small></header>
+<main>
+<nav><span>01 Servicios</span><span>02 Google</span><span>03 Acceso</span><span>04 Conectar</span></nav>
+<article>
+<section>
+<h1>¿Qué querés conectar?</h1>
+<p>Creá un perfil independiente en esta computadora. Tus instalaciones actuales se conservan.</p>
+<label><input type="checkbox" value="ads" checked><div><b>Google Ads</b><span>Consultá campañas de una cuenta o de un administrador MCC.</span></div></label>
+<label><input type="checkbox" value="gtm"><div><b>Google Tag Manager</b><span>Revisá contenedores, etiquetas y activadores en modo lectura.</span></div></label>
+<label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos en modo lectura.</span></div></label>
+<details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. En el próximo paso te guiamos para obtenerlo. Reservá 2 GB para los entornos y archivos temporales.</p></details>
+<footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar y continuar →</button></footer>
+</section>
+<section hidden>
+<h1>Conectá tu cuenta de Google</h1>
+<p>Elegí el archivo del cliente OAuth una vez. El navegador abrirá un consentimiento por cada servicio seleccionado.</p>
+<details id="guide"><summary>Cómo obtener el archivo de Google</summary>
+<ol><li>En <a href="https://console.cloud.google.com/projectselector2/home/dashboard" target="_blank" rel="noreferrer">Google Cloud</a> elegí o creá un proyecto propio.</li>
+<li>En la <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noreferrer">biblioteca de API</a> activá <strong id="apis"></strong>.</li>
+<li>En Google Auth Platform configurá el consentimiento. Si la app es externa y está en pruebas, agregá tu correo como usuario de prueba.</li>
+<li>En <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Clientes</a> creá un cliente OAuth de tipo aplicación de escritorio y descargá el JSON.</li></ol>
+<div id="adsnote" class="hint">Para cuentas reales de Ads revisá el nivel del proyecto en Google Ads API. El nivel Test solo permite cuentas de prueba.</div>
+</details>
+<h2>Archivo OAuth de escritorio</h2>
+<input id="file" type="file" accept=".json,application/json" aria-label="Archivo OAuth de escritorio">
+<small>El asistente procesa el archivo localmente. Las credenciales se guardan en tu perfil privado. No pegues claves en un chat.</small>
+<footer><small id="done"></small><button id="connect">Continuar con Google →</button></footer>
+</section>
+<section hidden>
+<h1>Revisá el acceso</h1>
+<div id="ads">
+<h2>Cuenta de Google Ads</h2><select id="customer" aria-label="Cuenta de Google Ads"></select>
+<label><input id="manager" type="checkbox"><div><b>Es una cuenta administradora (MCC)</b><span>Incluye a sus clientes habilitados. Dejalo desmarcado para limitar el acceso al ID elegido.</span></div></label>
+<label><input id="editor" type="checkbox"><div><b>Habilitar edición supervisada de Ads</b><span>Desactivada por defecto. Cada cambio requiere confirmación. Las autoaprobaciones permanecen apagadas.</span></div></label>
+<label hidden id="warning"><input id="confirm" type="checkbox"><b>Entiendo que al confirmar un cambio puedo modificar campañas y gasto real.</b></label>
+</div>
+<p class="hint" id="measurement">GTM y GA4 solo permiten lectura de los servicios que autorizaste. La identidad de Google determina qué recursos quedan visibles. Para limitar el alcance, usá un usuario con acceso restringido.</p>
+<footer><small>Se inicia cada servidor para comprobar sus herramientas.</small><button id="finish">Verificar conexión →</button></footer>
+</section>
+<section hidden>
+<h1>Perfil listo</h1><p id="result"></p>
+<h2>¿Dónde querés usarlo?</h2>
+<details id="claudebox"><summary>Claude Desktop</summary>
+<p>Cerrá Claude completamente antes de agregar el perfil. Se conserva una copia del archivo anterior. Si ya existe un nombre igual, el asistente se detiene.</p>
+<button id="claude">Agregar a Claude y guardar respaldo</button></details>
+<details><summary>ChatGPT</summary><p>El túnel de OpenAI se configura aparte. Usá un túnel privado por servidor y el comando correspondiente como MCP_COMMAND. El asistente no pide la clave de OpenAI.</p><pre id="tunnel"></pre>
+<a href="https://developers.openai.com/api/docs/guides/secure-mcp-tunnels" target="_blank" rel="noreferrer">Guía de OpenAI</a></details>
+<details><summary>Configuración para clientes locales (stdio)</summary><p>Agregá las entradas a tu configuración existente. Los nombres de los campos pueden variar según el cliente.</p><pre id="config"></pre><button id="copy">Copiar configuración</button></details>
+<h2>Primera consulta</h2><p id="prompt"></p><small id="home"></small>
+</section>
+<div id="msg" role="status" aria-live="polite"></div>
+</article>
+<button id="quit">Cerrar el asistente</button></main>
+<script>
+const $=id=>document.getElementById(id), token=location.hash.slice(1);
+history.replaceState(null,"","/");
+let services=[],connected=[],accounts=[];
+const names={ads:"Google Ads",gtm:"Tag Manager",ga4:"Analytics 4"};
+const apis={ads:"Google Ads API",gtm:"Tag Manager API",ga4:"Google Analytics Admin API y Google Analytics Data API"};
+function show(n){
+ document.querySelectorAll('section').forEach((e,i)=>e.hidden=i!==n);
+ document.querySelectorAll('nav span').forEach((e,i)=>e.classList.toggle('on',i<=n));window.scrollTo(0,0)
+}
+function statusText(text,cls=""){$("msg").className=cls;$("msg").textContent=text}
+async function action(data,message,success){
+ statusText(message,"busy");let controls=[...document.querySelectorAll("input,select,button")].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
+ try{
+ const r=await fetch("/action",{method:"POST",headers:{"Content-Type":"application/json","X-Setup":token},body:JSON.stringify(data)});
+ if(!r.ok)throw Error();
+ const d=await r.json();if(d.error){statusText(d.error,"error");return}
+ statusText("");success(d);
+ }catch{statusText("No se pudo contactar al asistente local. Volvé a abrirlo desde tu computadora.","error")}
+ finally{controls.forEach(x=>x.disabled=false)}
+}
+show(0);
+if(!token){$("install").disabled=true;statusText("Volvé a iniciar el asistente para abrir una sesión privada.","error")}
+$("install").onclick=()=>{
+ services=[...document.querySelectorAll('section:first-of-type input:checked')].map(x=>x.value);
+ if(!services.length)return statusText("Seleccioná al menos un servicio.","error");
+ return action({op:"install",services},"Preparando los entornos privados y verificando dependencias…",()=>{
+ $("apis").textContent=services.map(s=>apis[s]).join(", ");$("adsnote").hidden=!services.includes("ads");
+ show(1);$("connect").textContent="Conectar "+names[services[0]]+" →";
+ })
+};
+$("connect").onclick=async()=>{
+ const file=$("file").files[0];if(!file||file.size>32768)return statusText("Seleccioná el JSON OAuth de escritorio (<32 KB).","error");
+ const provider=services[connected.length];
+ return action({op:"connect",provider,client:await file.text()},"Esperando la autorización de "+names[provider]+" en el navegador…",d=>{
+ connected.push(provider);accounts=d.accounts;
+ $("done").textContent=connected.map(k=>names[k]+" ✓").join(" · ");
+ if(connected.length<services.length){$("connect").textContent="Conectar "+names[services[connected.length]]+" →";return}
+ $("file").value="";
+ $("ads").hidden=!services.includes("ads");$("measurement").hidden=services.length===1&&services[0]==="ads";
+ $("customer").add(new Option("Elegí un ID de cuenta…",""));accounts.forEach(a=>$("customer").add(new Option(a,a)));show(2)
+ })
+};
+$("editor").onchange=()=>{$("warning").hidden=!$("editor").checked;$("confirm").checked=false};
+$("finish").onclick=()=>{
+ const customer=$("customer").value,editor=$("editor").checked;
+ if(services.includes("ads")&&!customer)return statusText("Elegí una cuenta.","error");
+ if(editor&&!$("confirm").checked)return statusText("Confirmá el alcance de edición.","error");
+ return action({op:"finish",customer,manager:$("manager").checked,mode:editor?"editor":"readonly",confirm:$("confirm").checked},"Verificando los servidores MCP…",d=>{
+ $("result").textContent=Object.entries(d.counts).map(([k,v])=>k+" · "+v+" herramientas").join("   /   ");
+ $("config").textContent=JSON.stringify(d.config,null,2);
+ $("tunnel").textContent=d.tunnels.join("\n\n");$("claudebox").hidden=!d.claude;
+ $("home").textContent="Guardado en "+d.home+" · mcp.json";
+ $("prompt").textContent=services.includes("ads")?"Mostrame el resumen de mi cuenta de Google Ads. Solo lectura.":services.includes("gtm")?"Listá mis cuentas de GTM en modo lectura.":"Mostrame los eventos en tiempo real de mi propiedad de GA4. Preguntame el ID antes de consultar.";
+ show(3)
+ })
+};
+$("claude").onclick=()=>action({op:"claude",confirm:true},"Agregando conexiones…",d=>{$("claude").hidden=true;statusText("Listo. Volvé a abrir Claude."+(d.backup?" Respaldo en "+d.backup:""))});
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("config").textContent);statusText("Configuración copiada.")}catch{statusText("Seleccioná y copiá el texto de configuración.")}};
+$("quit").onclick=()=>action({op:"close"},"Cerrando…",()=>{$("file").value="";document.body.textContent="Asistente cerrado. Podés cerrar esta pestaña."});
+</script></body></html>

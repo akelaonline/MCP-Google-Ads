@@ -1,5 +1,7 @@
 # Probar la suite comunitaria
 
+[Abrir la guía del asistente gráfico experimental](ASISTENTE.md) para conectar servicios desde el navegador local.
+
 Requisitos para macOS o Linux: Python 3.11 o posterior con venv, Git y conexión a Internet para descargar paquetes. Reservá unos 2 GB libres para la instalación y archivos temporales. El instalador usa entornos aislados. No modifica los archivos de ChatGPT ni Claude, no activa tareas y no solicita claves.
 
 ## 1. Instalá y probá sin cuentas
