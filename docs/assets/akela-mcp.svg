@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title">
+<title id="title">Google Ads MCP by Alejandro José · @akelaonline</title>
+<defs>
+<linearGradient id="bg" x2="1" y2=".4"><stop stop-color="#081323"/><stop offset="1" stop-color="#162e53"/></linearGradient>
+<linearGradient id="fill" x2="0" y2="1"><stop stop-color="#51e3d8" stop-opacity=".4"/><stop offset="1" stop-color="#51e3d8" stop-opacity="0"/></linearGradient>
+<pattern id="grid" width="45" height="45" patternUnits="userSpaceOnUse"><path d="M45 0H0V45" fill="none" stroke="#95b7ed" opacity=".22"/></pattern>
+</defs>
+<rect width="1200" height="320" rx="24" fill="url(#bg)"/>
+<g font-family="Arial,Helvetica,sans-serif">
+<path fill="#77f1ce" d="M57 82 73 50h11L68 82zm19 0 9-18 9 18z"/>
+<text x="108" y="76" fill="#d9ebff" font-weight="bold" font-size="22" letter-spacing="3">AKELA  /  OPEN SOURCE</text>
+<text x="53" y="181" font-size="76" letter-spacing="-3" font-weight="bold" fill="#fff">Google Ads <tspan fill="#77f1ce">MCP</tspan></text>
+<text x="59" y="248" fill="#e0ebff" font-size="28">Alejandro José<tspan fill="#8bb2e3">   ·   @akelaonline</tspan></text>
+<rect x="720" y="39" width="426" height="243" fill="url(#grid)"/>
+<g fill="#558af6" opacity=".61"><rect x="735" y="230" width="24" height="40" rx="5"/><rect x="777" y="195" width="24" height="75" rx="5"/><rect x="819" y="205" width="24" height="65" rx="5"/><rect x="861" y="177" width="24" height="93" rx="5"/><rect x="903" y="195" width="24" height="75" rx="5"/><rect x="945" y="155" width="24" height="115" rx="5"/><rect x="987" y="116" width="24" height="154" rx="5"/><rect x="1029" y="136" width="24" height="134" rx="5"/><rect x="1071" y="101" width="24" height="169" rx="5"/><rect x="1113" y="61" width="24" height="209" rx="5"/></g>
+<path fill="url(#fill)" d="M720 217 789 173 861 194 997 90 1043 111 1144 46V280H720Z"/>
+<path d="M720 217 789 173 861 194 997 90 1043 111 1144 46" stroke="#77f1ce" stroke-linejoin="round" stroke-width="6" fill="none"/>
+<g fill="#081323" stroke="#77f1ce" stroke-width="5"><circle cx="789" cy="173" r="8"/><circle cx="861" cy="194" r="8"/><circle cx="997" cy="90" r="8"/><circle cx="1043" cy="111" r="8"/><circle cx="1144" cy="46" r="11"/></g>
+</g></svg>
