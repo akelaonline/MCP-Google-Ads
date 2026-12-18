@@ -85,7 +85,21 @@ def python_for(home, kind):
 
 def desktop(raw):
     try:
-        obj = json.loads(raw)["installed"]
+        doc = json.loads(raw)
+        if isinstance(doc, dict):
+            if doc.get("type") == "service_account":
+                raise SetupError(
+                    "Elegiste una cuenta de servicio. En Clientes creá una aplicación de escritorio y descargá su JSON."
+                )
+            if "web" in doc:
+                raise SetupError(
+                    "El cliente es de tipo web. Creá otro de tipo Aplicación de escritorio."
+                )
+            if "refresh_token" in doc or doc.get("type") == "authorized_user":
+                raise SetupError(
+                    "Ese archivo guarda una sesión. Seleccioná el JSON original de Clientes de Google Cloud."
+                )
+        obj = doc["installed"]
         cid, secret = obj["client_id"], obj["client_secret"]
         if not all(isinstance(v, str) and v.strip() for v in (cid, secret)):
             raise ValueError
@@ -250,6 +264,25 @@ async def probe(kind):
     return len(tools)
 
 
+def connection_error(error, provider):
+    status = getattr(getattr(error, "resp", None), "status", None)
+    if status == 429:
+        return (
+            "Se alcanzó la cuota de consultas. Esperá unos minutos y volvé a intentar."
+        )
+    if status == 403:
+        return "Acceso denegado. Revisá que la API esté habilitada en el proyecto del JSON y que tu cuenta tenga permisos."
+    if type(error).__name__ in {
+        "AccessDeniedError",
+        "InvalidGrantError",
+        "RefreshError",
+    }:
+        return "Google no autorizó el acceso. Revisá tu usuario de prueba y los permisos. Volvé a conectar."
+    if provider == "ads":
+        return "No se pudo conectar Ads. Revisá la API, el nivel de acceso del proyecto y tu usuario de Google Ads."
+    return "No se pudo conectar. Revisá las API de este servicio, tu usuario de Google y la conexión."
+
+
 def child(task, provider):
     home = HERE.parent
     os.umask(0o077)
@@ -259,8 +292,16 @@ def child(task, provider):
         return
     try:
         if task == "connect":
-            if not grant(home, provider).exists():
-                authorize(home, provider, sys.stdin.buffer.read().decode("utf-8"))
+            raw = sys.stdin.buffer.read().decode("utf-8")
+            path = grant(home, provider)
+            if path.exists():
+                saved = json.loads(path.read_text())
+                if any(saved.get(k) != v for k, v in desktop(raw).items()):
+                    raise SetupError(
+                        "El archivo cambió. Abrí otro asistente para usar un cliente distinto."
+                    )
+            else:
+                authorize(home, provider, raw)
             print(json.dumps(check_access(home, provider)))
         elif task == "demo":
             from mkt_measurement_ops.demo import run
@@ -276,7 +317,9 @@ def child(task, provider):
         print(
             json.dumps(
                 {
-                    "error": f"Falló {provider} ({type(error).__name__}). Revisá permisos, API y conexión."
+                    "error": connection_error(error, provider)
+                    if task == "connect"
+                    else f"Falló {provider} ({type(error).__name__}). Revisá permisos, API y conexión."
                 }
             )
         )
@@ -428,6 +471,22 @@ class Wizard:
             return {"home": str(self.home)}
         if not self.ready:
             raise SetupError("Instalá primero los servicios.")
+        if op == "inspect":
+            desktop(request["client"])
+            return {"valid": True}
+        if op == "retry_identity":
+            provider = request["provider"]
+            if (
+                provider not in self.selected
+                or self.profile
+                or provider in self.connected
+                or request.get("confirm") is not True
+            ):
+                raise SetupError(
+                    "Solo podés reiniciar una autorización incompleta de esta instalación."
+                )
+            grant(self.home, provider).unlink(missing_ok=True)
+            return {}
         if op == "connect":
             provider = request["provider"]
             if provider not in self.selected or self.profile:

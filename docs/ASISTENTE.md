@@ -1,6 +1,6 @@
 # Conectar Google desde tu computadora
 
-Asistente experimental del PR #23. Usá un perfil de prueba mientras se valida el consentimiento real. Cada persona administra su proyecto y sus permisos. Podés conectar solo Analytics, solo Tag Manager, solo Ads o combinarlos. El sitio puede estar en cualquier hosting.
+Asistente experimental del PR #23. Usá un perfil de prueba mientras se valida el consentimiento real. Cada persona o equipo usa su propio proyecto de Google Cloud, con sus permisos y cuotas. El asistente funciona en tu computadora sin servidores, cuentas ni credenciales del mantenedor. Los datos que consultes desde un cliente de IA pueden llegar al proveedor de ese cliente. Podés conectar solo Analytics, solo Tag Manager, solo Ads o combinarlos. El sitio puede estar en cualquier hosting.
 
 ## 1. Abrí el asistente
 
@@ -14,24 +14,26 @@ Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Elegí los
 
 ## 2. Prepará Google una vez
 
-Si ya tenés un cliente OAuth de escritorio, reutilizá su JSON y revisá las API habilitadas. No necesitás crear una cuenta de servicio ni copiar códigos de autorización.
+Elegí **Es mi primera vez** para recorrer los cuatro pasos. Si ya creaste tu cliente, pulsá **Ya tengo el JSON de escritorio**. El asistente nunca te pide que escribas tu contraseña de Google. Iniciá sesión únicamente en Google.
+
+La guía abre la consola en otra pestaña. Asegurate de que siempre esté seleccionado el mismo proyecto. El botón **Continuar** avanza la explicación. La verificación real del acceso ocurre después de autorizar. No necesitás crear una cuenta de servicio ni copiar códigos de autorización.
 
 1. Elegí o creá [tu proyecto de Google Cloud](https://console.cloud.google.com/projectselector2/home/dashboard).
-2. Abrí la [biblioteca de API](https://console.cloud.google.com/apis/library). Habilitá únicamente lo que uses.
+2. Abrí la [biblioteca de API](https://console.cloud.google.com/apis/library). El asistente muestra enlaces directos para tus servicios. Si ves **Administrar**, esa API ya está habilitada.
 
    | Servicio | API |
    | --- | --- |
-   | Ads | Google Ads API |
-   | GTM | Tag Manager API |
-   | GA4 | Google Analytics Admin API y Google Analytics Data API |
+   | Ads | [Google Ads API](https://console.cloud.google.com/apis/library/googleads.googleapis.com) |
+   | GTM | [Tag Manager API](https://console.cloud.google.com/apis/library/tagmanager.googleapis.com) |
+   | GA4 | [Analytics Admin](https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com) y [Analytics Data](https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com) |
 
-3. En [Google Auth Platform](https://console.cloud.google.com/auth/overview) configurá nombre, correo de asistencia, audiencia y contacto. Para una app externa en pruebas agregá tu correo a los usuarios de prueba. Google puede pedirte volver a autorizar más adelante.
+3. En [Google Auth Platform](https://console.cloud.google.com/auth/overview) configurá nombre, correo de asistencia, audiencia y contacto. Para una app externa en pruebas agregá tu correo a los usuarios de prueba en [Público](https://console.cloud.google.com/auth/audience). Google puede pedirte volver a autorizar más adelante.
 4. En [Clientes](https://console.cloud.google.com/auth/clients) creá un cliente OAuth de tipo **Aplicación de escritorio**. Descargá el JSON al crearlo. Guardalo en una carpeta privada fuera del repositorio.
 5. Para Ads verificá el [nivel de acceso del proyecto](https://developers.google.com/google-ads/api/docs/access-levels). Con acceso de prueba usá cuentas de prueba.
 
 ## 3. Conectá y elegí el alcance
 
-Elegí el JSON en el asistente. Pulsá **Conectar** para cada servicio y aceptá en Google con la cuenta correcta. Volvé al asistente después de cada autorización. La aplicación comprueba el acceso con una consulta de lectura.
+Elegí el JSON en el asistente. Si el archivo corresponde a una cuenta de servicio, a una app web o a una sesión anterior, volvé al paso **Clientes**. La validación del formato ocurre en tu computadora. Pulsá **Conectar** para cada servicio y aceptá en Google con la cuenta correcta. Volvé al asistente después de cada autorización. La aplicación comprueba el acceso con una consulta de lectura.
 
 - **Ads** ofrece los IDs accesibles directamente. Marcá MCC solo si elegiste una cuenta administradora y querés incluir sus clientes habilitados. Google otorga un permiso amplio de Ads. El servidor local aplica solo lectura por defecto. Para editar tenés que marcar ambas casillas. Todas las autoaprobaciones siguen apagadas.
 - **GTM y GA4** solicitan permisos de lectura por separado. La cuenta de Google define qué recursos se pueden consultar. Usá una identidad con permisos limitados si trabajás con varios clientes.
@@ -58,7 +60,7 @@ Pedí “Mostrame el resumen de la cuenta de Ads seleccionada, sin cambios”, �
 ## Privacidad, errores y desinstalación
 
 - El asistente muestra la carpeta privada `~/google-mcp-…`. Los archivos de autorización contienen secretos en texto plano protegidos por permisos locales. No los subas a GitHub, chats ni carpetas compartidas. El archivo `mcp.json` contiene comandos y rutas locales.
-- Si falla la instalación, revisá Python, venv, pip, conexión y espacio disponible. Si Google deniega el acceso, comprobá usuario, API, permisos y proyecto. Si elegiste una identidad incorrecta, cerrá el asistente y creá otro perfil. No recargues la página durante la configuración.
+- Si falla la instalación, revisá Python, venv, pip, conexión y espacio disponible. Si Google deniega el acceso, comprobá usuario, API, permisos y proyecto. Si falló una conexión porque elegiste otra cuenta, pulsá **Reiniciar el permiso pendiente** y volvé a conectar. Eso solo quita el permiso incompleto de este perfil local. Si la conexión ya se completó con una cuenta incorrecta, cerrá el asistente y creá otro perfil. Revocar en Google es una acción separada. No recargues la página durante la configuración.
 - **Cerrar el asistente** detiene la página local. El perfil permanece en disco. Una instalación interrumpida también puede dejar una carpeta parcial.
 - Para retirarlo, detené el túnel, quitá solo las entradas correspondientes del cliente y cerralo. Identificá la carpeta por la ruta de `launch.py` en la configuración. Conservá la auditoría si la necesitás y eliminá solo ese perfil. Revisá [las conexiones de Google](https://myaccount.google.com/connections) antes de revocar permisos que puedan usar otras instalaciones.
 - La instalación manual, el monitoreo y Data Manager tienen su [guía separada](COMMUNITY_QUICKSTART.md). El asistente no programa tareas ni publica contenedores.

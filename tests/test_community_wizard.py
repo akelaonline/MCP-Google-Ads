@@ -118,3 +118,58 @@ def test_no_inheritance(monkeypatch):
     ):
         monkeypatch.setenv(key, "true")
         assert key not in w.environment()
+
+
+@pytest.mark.parametrize(
+    ("obj", "hint"),
+    [
+        ({"web": CLIENT}, "web"),
+        ({"type": "service_account"}, "cuenta de servicio"),
+        ({"refresh_token": "private"}, "sesión"),
+    ],
+)
+def test_wrong_file(obj, hint):
+    with pytest.raises(w.SetupError, match=hint) as exc:
+        w.desktop(json.dumps(obj))
+    assert "private" not in str(exc.value)
+
+
+def test_no_grant_during_import(wizard):
+    wizard.act({"op": "install", "services": ["gtm"]})
+    assert wizard.act(
+        {"op": "inspect", "client": json.dumps({"installed": CLIENT})}
+    ) == {"valid": True}
+    assert not list(wizard.home.glob("*grant.json"))
+
+
+def test_retry_only_incomplete(wizard):
+    wizard.act({"op": "install", "services": ["gtm"]})
+    request = {"op": "retry_identity", "provider": "gtm", "confirm": True}
+    path = w.grant(wizard.home, "gtm")
+    w.write(path, {"incomplete": True})
+    for invalid in [dict(request, confirm=False), dict(request, provider="ads")]:
+        with pytest.raises(w.SetupError):
+            wizard.act(invalid)
+    assert path.exists()
+    wizard.act(request)
+    assert not path.exists()
+    wizard.act(
+        {
+            "op": "connect",
+            "provider": "gtm",
+            "client": json.dumps({"installed": CLIENT}),
+        }
+    )
+    with pytest.raises(w.SetupError):
+        wizard.act(request)
+    assert path.exists()
+
+
+@pytest.mark.parametrize(
+    ("status", "hint"), [(403, "permisos"), (429, "cuota"), (500, "conexión")]
+)
+def test_connection_errors(status, hint):
+    error = RuntimeError("private")
+    error.resp = type("Response", (), {"status": status})()
+    message = w.connection_error(error, "gtm")
+    assert hint in message and "private" not in message

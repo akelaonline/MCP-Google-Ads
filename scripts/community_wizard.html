@@ -18,6 +18,11 @@ a{color:#194ba9}details{margin-top:19px}summary{cursor:pointer;font-weight:600}p
 @keyframes spin{to{transform:rotate(360deg)}}.hint{background:#f1f6ff;border-radius:10px;padding:14px;color:#2c487e;font-size:14px}
 [hidden]{display:none!important}#home{overflow-wrap:anywhere}input[type=file],select{border:1px solid #b8c5de;width:100%;background:white}#quit{font-size:14px;background:transparent;color:#3e516f;margin:15px auto}
 @media(max-width:530px){header{padding:20px 0}nav span{font-size:12px}button{width:100%;justify-content:center}}
+.secondary{background:#edf3ff;color:#17449b;margin-top:12px}.secondary:hover{background:#dbe7ff}
+#apis a{display:block;padding:12px 15px;border:1px solid #cedaf2;border-radius:10px;margin:8px 0;font-weight:600;text-decoration:none}
+#apis a:hover{background:#f1f6ff}#checked{color:#166955;margin:12px 0}
+.step h2{margin-top:8px}#guide footer .secondary{margin:0}#guide footer{margin-bottom:14px}
+.step a{overflow-wrap:anywhere}#adsnote{margin-top:16px}#again{margin-top:18px}
 </style></head>
 <body><header><b>Google MCP <span> / Community</span></b><small><i></i>Sesión local</small></header>
 <main>
@@ -29,23 +34,51 @@ a{color:#194ba9}details{margin-top:19px}summary{cursor:pointer;font-weight:600}p
 <label><input type="checkbox" value="ads" checked><div><b>Google Ads</b><span>Consultá campañas de una cuenta o de un administrador MCC.</span></div></label>
 <label><input type="checkbox" value="gtm"><div><b>Google Tag Manager</b><span>Revisá contenedores, etiquetas y activadores en modo lectura.</span></div></label>
 <label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos en modo lectura.</span></div></label>
-<details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. En el próximo paso te guiamos para obtenerlo. Reservá 2 GB para los entornos y archivos temporales.</p></details>
+<details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. Si todavía no tenés el archivo de escritorio, te guiamos para crearlo con tu propio proyecto de Google Cloud. Reservá 2 GB para los entornos y archivos temporales.</p></details>
 <footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar y continuar →</button></footer>
 </section>
 <section hidden>
 <h1>Conectá tu cuenta de Google</h1>
-<p>Elegí el archivo del cliente OAuth una vez. El navegador abrirá un consentimiento por cada servicio seleccionado.</p>
-<details id="guide"><summary>Cómo obtener el archivo de Google</summary>
-<ol><li>En <a href="https://console.cloud.google.com/projectselector2/home/dashboard" target="_blank" rel="noreferrer">Google Cloud</a> elegí o creá un proyecto propio.</li>
-<li>En la <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noreferrer">biblioteca de API</a> activá <strong id="apis"></strong>.</li>
-<li>En Google Auth Platform configurá el consentimiento. Si la app es externa y está en pruebas, agregá tu correo como usuario de prueba.</li>
-<li>En <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Clientes</a> creá un cliente OAuth de tipo aplicación de escritorio y descargá el JSON.</li></ol>
-<div id="adsnote" class="hint">Para cuentas reales de Ads revisá el nivel del proyecto en Google Ads API. El nivel Test solo permite cuentas de prueba.</div>
-</details>
-<h2>Archivo OAuth de escritorio</h2>
+<p>Tu proyecto, tus permisos y tus cuotas. Cada enlace abre Google en otra pestaña. Volvé acá después de cada paso.</p>
+<div id="choices">
+<button id="new">Es mi primera vez →</button>
+<button class="secondary" id="existing">Ya tengo el JSON de escritorio</button>
+</div>
+<div id="guide" hidden>
+<small id="progress" aria-live="polite"></small>
+<div class="step">
+<h2>Elegí tu proyecto</h2>
+<p>Usá tu propia cuenta de Google. Si ya tenés un proyecto, elegilo. Si creás uno, podés llamarlo «Mi MCP local». Esperá a que aparezca seleccionado arriba en la consola.</p>
+<a href="https://console.cloud.google.com/projectselector2/home/dashboard" target="_blank" rel="noreferrer">Elegir proyecto ↗</a> · <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Crear proyecto ↗</a>
+</div>
+<div class="step">
+<h2>Activá las API que vas a usar</h2>
+<p>En cada enlace revisá el proyecto de arriba y pulsá <b>Habilitar</b>. Si aparece <b>Administrar</b>, ya está activa.</p>
+<div id="apis"></div>
+<p id="adsnote" class="hint">Para consultar cuentas reales de Ads, comprobá el <a href="https://developers.google.com/google-ads/api/docs/api-policy/access-levels" target="_blank" rel="noreferrer">nivel de acceso del proyecto ↗</a>. El nivel Test solo permite cuentas de prueba.</p>
+</div>
+<div class="step">
+<h2>Configurá quién puede entrar</h2>
+<p>Abrí <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform ↗</a>. Si aparece <b>Comenzar</b>, indicá el nombre de tu app, correo de soporte, público y contacto. Para una cuenta personal elegí público externo.</p>
+<p>Si la app es externa y está en pruebas, entrá en <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Público ↗</a>, agregá tu correo como usuario de prueba y guardá. Google puede pedirte renovar el acceso.</p>
+</div>
+<div class="step">
+<h2>Descargá tu archivo de escritorio</h2>
+<p>En <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Clientes ↗</a> pulsá <b>Crear cliente</b>. Elegí <b>Aplicación de escritorio</b>, asignale un nombre y pulsá <b>Crear</b>.</p>
+<p>Descargá el JSON y guardalo en una carpeta privada fuera del repositorio. Nunca lo compartas por chat.</p>
+</div>
+<footer><button id="back" class="secondary">← Volver</button><button id="next">Continuar →</button></footer>
+<small>Estos pasos son una guía. El acceso se comprueba al conectar con Google.</small>
+</div>
+<div id="import" hidden>
+<h2>Elegí tu archivo de escritorio</h2>
 <input id="file" type="file" accept=".json,application/json" aria-label="Archivo OAuth de escritorio">
-<small>El asistente procesa el archivo localmente. Las credenciales se guardan en tu perfil privado. No pegues claves en un chat.</small>
-<footer><small id="done"></small><button id="connect">Continuar con Google →</button></footer>
+<p id="checked" role="status"></p>
+<small>El archivo se procesa en esta computadora. Los permisos se guardan en tu perfil privado. Google pedirá autorización para cada servicio elegido.</small>
+<footer><small id="done"></small><button id="connect" hidden>Continuar con Google →</button></footer>
+<button id="again" class="secondary" hidden>Reiniciar el permiso pendiente</button>
+<button id="help" class="secondary">Ver los pasos de Google Cloud</button>
+</div>
 </section>
 <section hidden>
 <h1>Revisá el acceso</h1>
@@ -77,7 +110,47 @@ const $=id=>document.getElementById(id), token=location.hash.slice(1);
 history.replaceState(null,"","/");
 let services=[],connected=[],accounts=[];
 const names={ads:"Google Ads",gtm:"Tag Manager",ga4:"Analytics 4"};
-const apis={ads:"Google Ads API",gtm:"Tag Manager API",ga4:"Google Analytics Admin API y Google Analytics Data API"};
+const apis={
+ ads:[["Google Ads API","googleads"]],
+ gtm:[["Tag Manager API","tagmanager"]],
+ ga4:[["Google Analytics Admin API","analyticsadmin"],["Google Analytics Data API","analyticsdata"]]
+};
+let step=0;
+function guide(n){
+ step=n;
+ const steps=[...document.querySelectorAll(".step")];
+ $("choices").hidden=n!==-1;
+ $("guide").hidden=n<0||n>=steps.length;
+ $("import").hidden=n!==steps.length;
+ steps.forEach((e,i)=>e.hidden=i!==n);
+ $("progress").textContent="Google Cloud · "+(n+1)+" de "+steps.length;
+ $("next").textContent=n===steps.length-1?"Elegir archivo →":"Continuar →";
+ statusText("");window.scrollTo(0,0);
+}
+$("new").onclick=()=>guide(0);
+$("existing").onclick=()=>guide(4);
+$("back").onclick=()=>guide(step-1);
+$("next").onclick=()=>guide(step+1);
+$("help").onclick=()=>guide(0);
+$("file").onchange=async()=>{
+ const file=$("file").files[0];
+ $("connect").hidden=true;$("checked").textContent="";
+ if(!file||file.size>32768)return statusText("Elegí el JSON de escritorio de hasta 32 KB.","error");
+ try{
+ const raw=await file.text();
+ if(file!==$("file").files[0])return;
+ await action({op:"inspect",client:raw},"Verificando el formato en tu computadora…",()=>{
+ $("checked").textContent="✓ Archivo de escritorio reconocido. Falta autorizar en Google.";
+ $("connect").hidden=false;
+ });
+ }catch{statusText("No se pudo leer el archivo. Seleccionalo otra vez.","error")}
+};
+$("again").onclick=()=>{
+ if(!window.confirm("¿Quitar el permiso local pendiente de "+names[services[connected.length]]+" para volver a elegir la cuenta? Las conexiones completadas se conservan."))return;
+ return action({op:"retry_identity",provider:services[connected.length],confirm:true},"Reiniciando…",()=>{
+ $("again").hidden=true;statusText("Ya podés volver a conectar con Google.");
+ })
+};
 function show(n){
  document.querySelectorAll('section').forEach((e,i)=>e.hidden=i!==n);
  document.querySelectorAll('nav span').forEach((e,i)=>e.classList.toggle('on',i<=n));window.scrollTo(0,0)
@@ -88,10 +161,10 @@ async function action(data,message,success){
  try{
  const r=await fetch("/action",{method:"POST",headers:{"Content-Type":"application/json","X-Setup":token},body:JSON.stringify(data)});
  if(!r.ok)throw Error();
- const d=await r.json();if(d.error){statusText(d.error,"error");return}
+ const d=await r.json();if(d.error){if(data.op==="connect")$("again").hidden=false;statusText(d.error,"error");return}
  statusText("");success(d);
  }catch{statusText("No se pudo contactar al asistente local. Volvé a abrirlo desde tu computadora.","error")}
- finally{controls.forEach(x=>x.disabled=false)}
+ finally{controls.forEach(x=>x.disabled=false);if(connected.length&&$("file"))$("file").disabled=true}
 }
 show(0);
 if(!token){$("install").disabled=true;statusText("Volvé a iniciar el asistente para abrir una sesión privada.","error")}
@@ -99,7 +172,13 @@ $("install").onclick=()=>{
  services=[...document.querySelectorAll('section:first-of-type input:checked')].map(x=>x.value);
  if(!services.length)return statusText("Seleccioná al menos un servicio.","error");
  return action({op:"install",services},"Preparando los entornos privados y verificando dependencias…",()=>{
- $("apis").textContent=services.map(s=>apis[s]).join(", ");$("adsnote").hidden=!services.includes("ads");
+ $("apis").replaceChildren();
+ for(const [name,id] of services.flatMap(s=>apis[s])){
+ const link=document.createElement("a");
+ link.href="https://console.cloud.google.com/apis/library/"+id+".googleapis.com";
+ link.target="_blank";link.rel="noreferrer";link.textContent=name+" ↗";$("apis").append(link)
+ }
+ $("adsnote").hidden=!services.includes("ads");
  show(1);$("connect").textContent="Conectar "+names[services[0]]+" →";
  })
 };
@@ -107,7 +186,7 @@ $("connect").onclick=async()=>{
  const file=$("file").files[0];if(!file||file.size>32768)return statusText("Seleccioná el JSON OAuth de escritorio (<32 KB).","error");
  const provider=services[connected.length];
  return action({op:"connect",provider,client:await file.text()},"Esperando la autorización de "+names[provider]+" en el navegador…",d=>{
- connected.push(provider);accounts=d.accounts;
+ $("again").hidden=true;$("file").disabled=true;connected.push(provider);accounts=d.accounts;
  $("done").textContent=connected.map(k=>names[k]+" ✓").join(" · ");
  if(connected.length<services.length){$("connect").textContent="Conectar "+names[services[connected.length]]+" →";return}
  $("file").value="";
