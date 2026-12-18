@@ -6,7 +6,7 @@ Para revisar campañas, elegí **Google Ads**. Para investigar si se está midie
 
 ## 1. Abrí el asistente
 
-[Descargá el ZIP de prueba](https://github.com/akelaonline/MCP-Google-Ads/archive/2fd72560fe3899d80b9507f5d53cee1528ea88dc.zip) y extraé toda la carpeta. Necesitás [Python 3.11 o superior](https://www.python.org/downloads/) con venv y pip, Internet y unos 2 GB libres. Conservá la carpeta completa.
+[Descargá el ZIP v0.18.1](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/tags/v0.18.1.zip) y extraé toda la carpeta. Necesitás [Python 3.11 o superior](https://www.python.org/downloads/) con venv y pip, Internet y unos 2 GB libres. Conservá la carpeta completa.
 
 | Equipo | Qué abrir |
 | --- | --- |
@@ -87,4 +87,4 @@ Compará el resultado con la consola de Google. Un listado de etiquetas no demue
 | Google deniega el acceso | Revisá proyecto, API, correo y permisos. Para corregir la cuenta durante la autorización usá **Reiniciar el permiso pendiente**. |
 | El chat no encuentra herramientas | Verificá el perfil activo, reiniciá Claude o comprobá el túnel de ChatGPT. Abrí una conversación nueva. |
 
-El perfil privado queda en `~/google-mcp-…`. Contiene credenciales en texto plano protegidas por permisos locales. [Guía completa del candidato, respaldos y desinstalación](https://github.com/akelaonline/MCP-Google-Ads/blob/2fd72560fe3899d80b9507f5d53cee1528ea88dc/docs/ASISTENTE.md).
+El perfil privado queda en `~/google-mcp-…`. Contiene credenciales en texto plano protegidas por permisos locales. [Guía completa del instalador, respaldos y desinstalación](https://github.com/akelaonline/MCP-Google-Ads/blob/v0.18.1/docs/ASISTENTE.md).

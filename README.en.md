@@ -8,9 +8,9 @@
 
 > Compare the last 7 complete days with the previous 7. Show me the three campaigns with the biggest increase in cost per conversion. Include spend, conversions and currency. Make no changes.
 
-**[Download the preview installer (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/2fd72560fe3899d80b9507f5d53cee1528ea88dc.zip)** · [Step-by-step guide](docs/START.md) · [Manual Ads setup](MANUAL.en.md)
+**[Download the v0.18.1 installer (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/tags/v0.18.1.zip)** · [Step-by-step guide](docs/START.md) · [Manual Ads setup](MANUAL.en.md)
 
-The ZIP includes Google Ads, Tag Manager and Analytics 4. It is a [preview from PR #23](https://github.com/akelaonline/MCP-Google-Ads/pull/23). Use the link above for the wizard. **Code → Download ZIP** on the default branch gives you the manual setup.
+The ZIP includes Google Ads, Tag Manager and Analytics 4. [Release notes](https://github.com/akelaonline/MCP-Google-Ads/releases/tag/v0.18.1). Use the link above for the wizard. **Code → Download ZIP** on the default branch gives you the manual setup.
 
 ## First connection
 

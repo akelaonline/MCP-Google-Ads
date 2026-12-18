@@ -8,9 +8,9 @@
 
 > Compará los últimos 7 días completos con los 7 anteriores. Mostrame las tres campañas donde más subió el costo por conversión. Incluí gasto, conversiones y moneda. No cambies nada.
 
-**[Descargar el asistente de prueba (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/2fd72560fe3899d80b9507f5d53cee1528ea88dc.zip)** · [Guía paso a paso](docs/INICIO.md) · [Instalación manual de Ads](MANUAL.md)
+**[Descargar el asistente v0.18.1 (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/tags/v0.18.1.zip)** · [Guía paso a paso](docs/INICIO.md) · [Instalación manual de Ads](MANUAL.md)
 
-El ZIP incluye Google Ads, Tag Manager y Analytics 4. Es una [versión de prueba del PR #23](https://github.com/akelaonline/MCP-Google-Ads/pull/23). Para usar el asistente, descargá el ZIP de arriba. **Code → Download ZIP** de la rama principal contiene la instalación manual.
+El ZIP incluye Google Ads, Tag Manager y Analytics 4. [Notas de la versión](https://github.com/akelaonline/MCP-Google-Ads/releases/tag/v0.18.1). Para usar el asistente, descargá el ZIP de arriba. **Code → Download ZIP** de la rama principal contiene la instalación manual.
 
 ## Primera conexión
 
