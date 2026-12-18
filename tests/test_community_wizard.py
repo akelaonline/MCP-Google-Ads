@@ -173,3 +173,37 @@ def test_connection_errors(status, hint):
     error.resp = type("Response", (), {"status": status})()
     message = w.connection_error(error, "gtm")
     assert hint in message and "private" not in message
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (b"No space left", "espacio"),
+        (b"CERTIFICATE_VERIFY_FAILED", "certificado"),
+        (b"network error", "conexión"),
+        (b"no matching distribution", "compatible"),
+    ],
+)
+def test_install_errors(tmp_path, monkeypatch, message, expected):
+    def fail(*args, **kwargs):
+        return w.subprocess.CompletedProcess([], 1, stderr=message + b" private")
+
+    monkeypatch.setattr(w.subprocess, "run", fail)
+    with pytest.raises(w.SetupError, match=expected) as exc:
+        w.pip_step(tmp_path, "python", ["check"], "Ads")
+    assert "private" not in str(exc.value)
+
+
+def test_install_retry(tmp_path, monkeypatch):
+    stages = []
+    calls = []
+
+    def fake(*args, **kwargs):
+        calls.append(args[0])
+        return w.subprocess.CompletedProcess([], 0)
+
+    monkeypatch.setattr(w.subprocess, "run", fake)
+    w.install(tmp_path, "ads", stages.append)
+    w.install(tmp_path, "ads", stages.append)
+    assert len(calls) == len(stages) == 3
+    assert all("Google Ads" in label for label in stages)

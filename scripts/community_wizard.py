@@ -14,7 +14,6 @@ import sys
 import tempfile
 import threading
 import time
-import venv
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -325,7 +324,52 @@ def child(task, provider):
         )
 
 
-def install(home, kind):
+def pip_step(home, exe, args, label):
+    try:
+        result = subprocess.run(
+            [
+                exe,
+                "-I",
+                "-m",
+                "pip",
+                "--disable-pip-version-check",
+                "--no-input",
+                "--retries",
+                "2",
+                "--timeout",
+                "25",
+                *args,
+            ],
+            check=False,
+            env=environment(),
+            cwd=home,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            timeout=600,
+        )
+    except subprocess.TimeoutExpired:
+        raise SetupError(
+            f"{label} tardó más de 10 minutos. Revisá la conexión y pulsá Reintentar."
+        ) from None
+    if result.returncode:
+        reason = result.stderr.lower()
+        if b"no space left" in reason:
+            detail = "Falta espacio en disco. Liberá espacio y reintentá."
+        elif b"certificate_verify_failed" in reason:
+            detail = "No se pudo verificar el certificado de descarga. Revisá los certificados de Python y la red."
+        elif any(
+            x in reason
+            for x in (b"timed out", b"connection", b"network", b"proxyerror")
+        ):
+            detail = "Falló la conexión de descarga. Comprobá Internet y reintentá."
+        elif b"no matching distribution" in reason:
+            detail = "No se encontró una versión compatible. Revisá la versión de Python y el repositorio de paquetes."
+        else:
+            detail = "Revisá Python, los permisos de la carpeta y el espacio libre."
+        raise SetupError(f"{label}. {detail}")
+
+
+def install(home, kind, report=None):
     exe = python_for(home, kind)
     if (home / (kind + ".ready")).is_file():
         return
@@ -334,17 +378,34 @@ def install(home, kind):
         if kind == "ads"
         else (ROOT / "suite" / "measurement_ops", "oauth,web")
     )
-    venv.EnvBuilder(with_pip=True).create(home / kind)
-    for args in (["install", "--no-compile", f"{source}[{extras}]"], ["check"]):
+    name = "Google Ads" if kind == "ads" else "Medición (GTM / GA4)"
+    if report:
+        report(f"{name} · Creando el entorno local")
+    try:
         subprocess.run(
-            [exe, "-I", "-m", "pip", "--disable-pip-version-check", *args],
+            [sys.executable, "-I", "-m", "venv", home / kind],
             env=environment(),
             cwd=home,
             check=True,
+            timeout=120,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            timeout=900,
         )
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        raise SetupError(
+            f"{name} · No se pudo crear el entorno. Revisá que Python incluya venv y pip."
+        ) from None
+    for step, args in (
+        (
+            "Descargando e instalando paquetes",
+            ["install", "--no-compile", f"{source}[{extras}]"],
+        ),
+        ("Verificando dependencias", ["check"]),
+    ):
+        label = f"{name} · {step}"
+        if report:
+            report(label)
+        pip_step(home, exe, args, label)
     write(home / (kind + ".ready"), True)
 
 
@@ -443,6 +504,15 @@ class Wizard:
         self.selected = None
         self.lock = threading.Lock()
         self.ready = False
+        self.progress = ("Preparando la instalación", time.monotonic())
+
+    def report(self, message):
+        self.progress = (message, time.monotonic())
+        print(message, flush=True)
+
+    def status(self):
+        message, started = self.progress
+        return {"stage": message, "seconds": int(time.monotonic() - started)}
 
     def kinds(self):
         return (["ads"] if "ads" in self.selected else []) + (
@@ -462,11 +532,14 @@ class Wizard:
             if self.selected and selected != self.selected:
                 raise SetupError("Abrí otro asistente para cambiar la selección.")
             self.selected = selected
+            self.report("Preparando tu perfil privado")
             self.home = self.home or create_home()
             for kind in self.kinds():
-                install(self.home, kind)
+                install(self.home, kind, self.report)
             if "measurement" in self.kinds():
+                self.report("Probando medición con datos de ejemplo")
                 worker(self.home, "demo", "measurement")
+            self.report("Instalación lista. Continuá en el navegador.")
             self.ready = True
             return {"home": str(self.home)}
         if not self.ready:
@@ -583,7 +656,7 @@ def serve():
         def do_POST(self):
             if (
                 self.headers.get("Host") != host
-                or self.path != "/action"
+                or self.path not in ("/action", "/progress")
                 or self.headers.get("Origin") != origin
                 or self.headers.get("Content-Type") != "application/json"
                 or not secrets.compare_digest(
@@ -591,6 +664,8 @@ def serve():
                 )
             ):
                 return self.send_data(403)
+            if self.path == "/progress":
+                return self.send_data(200, json.dumps(wizard.status()).encode())
             if not wizard.lock.acquire(False):
                 return self.send_data(409)
             data = None

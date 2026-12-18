@@ -28,19 +28,27 @@ a{color:#194ba9}details{margin-top:19px}summary{cursor:pointer;font-weight:600}p
 #manual label{padding:0;margin:12px 0 4px;border:none;font-size:14px}
 #manual input{width:100%;border:1px solid #b8c5de;border-radius:9px;font:inherit;padding:10px}
 #manual summary{color:#194ba9}#file{font-size:14px;padding:10px}
+progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;margin:24px 0 10px}#elapsed{font-variant-numeric:tabular-nums;font-size:14px}#all{width:100%;justify-content:center}
 </style></head>
 <body><header><b>Google MCP <span> / Community</span></b><small><i></i>Sesión local</small></header>
 <main>
 <nav><span>01 Servicios</span><span>02 Google</span><span>03 Acceso</span><span>04 Conectar</span></nav>
 <article>
 <section>
-<h1>¿Qué querés conectar?</h1>
+<div id="running" hidden>
+<h1>Instalando en tu computadora</h1>
+<p id="stage" role="status"></p>
+<progress aria-label="Instalando"></progress>
+<p id="elapsed"></p><p class="hint" id="notice"></p></div>
+<div id="setup"><h1>¿Qué querés conectar?</h1>
 <p>Creá un perfil independiente en esta computadora. Tus instalaciones actuales se conservan.</p>
+<button id="all">Instalar Ads, Tag Manager y Analytics →</button>
+<h2>O elegí los servicios por separado</h2>
 <label><input type="checkbox" value="ads" checked><div><b>Google Ads</b><span>Consultá campañas de una cuenta o de un administrador MCC.</span></div></label>
 <label><input type="checkbox" value="gtm"><div><b>Google Tag Manager</b><span>Revisá contenedores, etiquetas y activadores en modo lectura.</span></div></label>
 <label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos en modo lectura.</span></div></label>
 <details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. Si todavía no tenés el cliente de escritorio, te guiamos para crearlo con tu propio proyecto de Google Cloud. Reservá 2 GB para los entornos y archivos temporales.</p></details>
-<footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar y continuar →</button></footer>
+<footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar selección →</button></footer></div>
 </section>
 <section hidden>
 <h1>Conectá tu cuenta de Google</h1>
@@ -214,7 +222,42 @@ function show(n){
  document.querySelectorAll('nav span').forEach((e,i)=>e.classList.toggle('on',i<=n));window.scrollTo(0,0)
 }
 function statusText(text,cls=""){$("msg").className=cls;$("msg").textContent=text}
+function monitorInstall(){
+ const panel=$("running"), start=Date.now();
+ let active=true,timer;
+ panel.hidden=false;
+ $("setup").hidden=true;
+ $("stage").textContent="Preparando tu perfil privado…";
+ $("elapsed").textContent="";
+ $("notice").textContent="Dejá abiertas esta página y la Terminal. El siguiente paso se abre solo.";
+ async function tick(){
+  if(!active)return;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),5000);
+  try{
+   const response=await fetch("/progress",{method:"POST",headers:{"X-Setup":token,"Content-Type":"application/json"},signal:controller.signal});
+   if(!response.ok)throw Error();
+   const d=await response.json();
+   if(!active)return;
+   $("stage").textContent=d.stage;
+   $("elapsed").textContent="Etapa actual · "+d.seconds+" s   /   Total · "+Math.floor((Date.now()-start)/1000)+" s";
+   $("notice").textContent=d.seconds>=90?"El asistente sigue conectado. Si una descarga supera los 10 minutos, podrás reintentar en esta misma pantalla.":"Dejá abiertas esta página y la Terminal. El siguiente paso se abre solo.";
+  }catch{if(active)$("notice").textContent="Sin respuesta del asistente local. Revisá si la Terminal sigue abierta."}
+  finally{clearTimeout(timeout);if(active)timer=setTimeout(tick,1000)}
+ }
+ timer=setTimeout(tick,200);
+ return ()=>{
+  active=false;clearTimeout(timer);panel.hidden=true;
+  $("setup").hidden=false;
+  if($("msg").className==="error"){
+   $("install").textContent="Reintentar →";
+   $("all").hidden=true;
+   document.querySelectorAll("#setup input").forEach(e=>e.disabled=true);
+  }
+ }
+}
 async function action(data,message,success){
+ const stop=data.op==="install"?monitorInstall():null;
  statusText(message,"busy");let controls=[...document.querySelectorAll("input,select,button")].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
  try{
  const r=await fetch("/action",{method:"POST",headers:{"Content-Type":"application/json","X-Setup":token},body:JSON.stringify(data)});
@@ -222,14 +265,18 @@ async function action(data,message,success){
  const d=await r.json();if(d.error){if(data.op==="connect")$("again").hidden=false;statusText(d.error,"error");return}
  statusText("");success(d);
  }catch{statusText("No se pudo contactar al asistente local. Volvé a abrirlo desde tu computadora.","error")}
- finally{controls.forEach(x=>x.disabled=false);if(connected.length&&$("file"))$("file").disabled=true}
+ finally{controls.forEach(x=>x.disabled=false);if(stop)stop();if(connected.length&&$("file"))$("file").disabled=true}
 }
 show(0);
-if(!token){$("install").disabled=true;statusText("Volvé a iniciar el asistente para abrir una sesión privada.","error")}
+$("all").onclick=()=>{
+ document.querySelectorAll("#setup input").forEach(e=>e.checked=true);
+ return $("install").onclick();
+};
+if(!token){$("all").disabled=true;$("install").disabled=true;statusText("Volvé a iniciar el asistente para abrir una sesión privada.","error")}
 $("install").onclick=()=>{
  services=[...document.querySelectorAll('section:first-of-type input:checked')].map(x=>x.value);
  if(!services.length)return statusText("Seleccioná al menos un servicio.","error");
- return action({op:"install",services},"Preparando los entornos privados y verificando dependencias…",()=>{
+ return action({op:"install",services},"Al terminar, vas a poder conectar tu cuenta de Google.",()=>{
  $("apis").replaceChildren();
  for(const [name,id] of services.flatMap(s=>apis[s])){
  const link=document.createElement("a");

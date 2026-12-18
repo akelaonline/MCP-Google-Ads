@@ -10,7 +10,13 @@ Descargá y descomprimí el código del candidato desde GitHub. Necesitás Pytho
 - Windows · abrí `Instalar.cmd` con el lanzador de Python instalado. También podés usar `py -3 -I scripts/community_wizard.py`.
 - Linux · desde la raíz ejecutá `python3 -I scripts/community_wizard.py`.
 
-Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Elegí los servicios y pulsá **Instalar y continuar**. El asistente descarga paquetes, crea entornos independientes y ejecuta una demo local si elegiste medición. Cada inicio crea un perfil nuevo al instalar.
+Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Pulsá **Instalar Ads, Tag Manager y Analytics** para preparar los tres servicios juntos. Si preferís elegir, marcá los que necesites y pulsá **Instalar selección**. El asistente descarga paquetes, crea entornos independientes y ejecuta una demo local si elegiste medición. Cada inicio crea un perfil nuevo al instalar.
+
+### Mientras se instala
+
+El asistente muestra la etapa actual, el tiempo transcurrido y el mismo avance en la Terminal. Cada entorno pasa por creación, instalación de paquetes y verificación. GTM y GA4 comparten el entorno de medición. La página pasa automáticamente a Google cuando termina.
+
+Dejá la pestaña abierta sin recargarla. Si una descarga supera los diez minutos o falla, revisá el mensaje y pulsá **Reintentar** en esa pestaña. El asistente conserva los entornos ya verificados durante esa sesión. Si aparece **Sin respuesta**, verificá que la Terminal esté abierta y que el proceso siga activo. Solo abrí el lanzador de nuevo si el asistente ya terminó.
 
 ### Si Apple no puede verificar Instalar.command
 

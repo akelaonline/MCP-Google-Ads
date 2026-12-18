@@ -1,0 +1,19 @@
+GOOGLE MCP COMMUNITY
+
+Descomprimí el ZIP y conservá la carpeta completa.
+Necesitás Python 3.11 o posterior, Internet y unos 2 GB libres.
+
+Mac       Abrí Instalar.command.
+Windows   Abrí Instalar.cmd.
+Linux     Desde esta carpeta, ejecutá python3 -I scripts/community_wizard.py
+
+Si macOS no puede verificar el archivo, leé la sección de Mac en docs/ASISTENTE.md
+antes de decidir si querés abrirlo. No desactives las protecciones del equipo.
+
+Cuando se abra el navegador, pulsá “Instalar Ads, Tag Manager y Analytics”.
+Dejá la Terminal y la pestaña abiertas. El asistente avanza solo.
+Si falla una descarga, usá “Reintentar” en esa misma pestaña.
+
+Luego conectá tu propio cliente OAuth y autorizá los servicios en Google.
+Si ya tenés el archivo de escritorio, podés arrastrarlo al recuadro.
+Nunca compartas el archivo, tus claves ni la URL privada del asistente.
