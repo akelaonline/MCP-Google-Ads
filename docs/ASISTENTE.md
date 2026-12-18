@@ -6,11 +6,22 @@ Asistente experimental del PR #23. Usá un perfil de prueba mientras se valida e
 
 Descargá y descomprimí el código del candidato desde GitHub. Necesitás Python 3.11 o posterior con venv y pip, Internet y unos 2 GB libres. Conservá juntos los archivos de la carpeta.
 
-- macOS · abrí `Instalar.command`. Si no se abre, desde la raíz del proyecto ejecutá `python3 -I scripts/community_wizard.py`.
+- macOS · abrí `Instalar.command`. Si aparece **“Instalar.command” Not Opened**, elegí **Done** y seguí la guía de Mac de abajo.
 - Windows · abrí `Instalar.cmd` con el lanzador de Python instalado. También podés usar `py -3 -I scripts/community_wizard.py`.
 - Linux · desde la raíz ejecutá `python3 -I scripts/community_wizard.py`.
 
 Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Elegí los servicios y pulsá **Instalar y continuar**. El asistente descarga paquetes, crea entornos independientes y ejecuta una demo local si elegiste medición. Cada inicio crea un perfil nuevo al instalar.
+
+### Si Apple no puede verificar Instalar.command
+
+El lanzador de este candidato es un script sin notarización de Apple. Antes de continuar, comprobá que descargaste el ZIP desde [el repositorio del proyecto](https://github.com/akelaonline/MCP-Google-Ads) y que confiás en esa versión. Si macOS informa que detectó software malicioso o que el archivo está dañado, detenete.
+
+1. En el aviso de verificación, elegí **Done** para conservar el archivo.
+2. Abrí el menú ** → System Settings → Privacy & Security** (Configuración del Sistema → Privacidad y seguridad).
+3. Bajá a **Security** y localizá el aviso que nombra exactamente `Instalar.command`. Si decidís autorizar ese archivo, pulsá **Open Anyway** (Abrir de todos modos).
+4. Confirmá **Open** si aparece y autenticáte en macOS si te lo pide. Dejá abierta la Terminal mientras usás el asistente.
+
+Si el aviso ya desapareció, intentá abrir el archivo otra vez y volvé a Privacidad y seguridad. Si el equipo está administrado, consultá al administrador. Mantené activas las protecciones generales del equipo. [Guía de Apple](https://support.apple.com/en-us/102445).
 
 ## 2. Prepará Google una vez
 
