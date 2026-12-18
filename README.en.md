@@ -8,6 +8,41 @@
 
 > Compare the last 7 complete days with the previous 7. Show me the three campaigns with the biggest increase in cost per conversion. Include spend, conversions and currency. Make no changes.
 
+## v0.20.0 preview · Approve each change locally
+
+**[Download preview (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/fefda0394e885678bcf60176c314538a9fbff93f.zip)** · [Editing guide](https://github.com/akelaonline/MCP-Google-Ads/blob/fefda0394e885678bcf60176c314538a9fbff93f/docs/EDITORS.md#english) · [Development status](https://github.com/akelaonline/MCP-Google-Ads/pull/24)
+
+Ask Claude Desktop for a proposal and review the change in a separate dialog on your computer. Rejecting, dismissing or waiting 70 seconds blocks the operation. Whoever controls that desktop can approve. Use a private session without agent screen control.
+
+| Service | What you can test |
+| --- | --- |
+| Google Ads | Create paused campaigns and change dates, status or budgets. |
+| Tag Manager | Edit supported events, measurement constants and links in drafts. Publishing an existing version requires separate permission and approval. |
+| Analytics 4 | Rename properties and streams, create key events or change counting methods. |
+
+**Already installed?** Open this version’s installer and select **Crear perfil con aprobación local**. Package updates keep the old launcher. Reuse your desktop OAuth client, select editing options under **Acceso** and authorize in Google. Enable only the new editors in Claude for testing.
+
+### Install with Claude Code
+
+Copy the following into a local Claude Code session. For manual setup, open `Instalar.command` on Mac or `Instalar.cmd` on Windows.
+
+```text
+Set up Google MCP Community v0.20.0 in a fresh directory.
+Repository https://github.com/akelaonline/MCP-Google-Ads
+Fetch branch feature/supervised-editors-020 and verify commit
+fefda0394e885678bcf60176c314538a9fbff93f
+Use that exact commit. Preserve my current installations and permissions.
+Check prerequisites and open the local wizard. Guide me through creating
+an independent Claude Desktop profile with local approval.
+I will enter credentials, authorize Google and select permissions.
+Do not read or copy secrets, interact with approval dialogs,
+change Google data or publish anything.
+```
+
+Quit the Code session, restart Claude Desktop and request a read-only query. Claude starts the local connector without the installer terminal. Test rejection on a disposable resource before using live data.
+
+## Stable release · v0.18.1
+
 **[Download the v0.18.1 installer (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/tags/v0.18.1.zip)** · [Step-by-step guide](docs/START.md) · [Manual Ads setup](MANUAL.en.md)
 
 The ZIP includes Google Ads, Tag Manager and Analytics 4. [Release notes](https://github.com/akelaonline/MCP-Google-Ads/releases/tag/v0.18.1). Use the link above for the wizard. **Code → Download ZIP** on the default branch gives you the manual setup.
