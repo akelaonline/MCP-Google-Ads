@@ -10,7 +10,13 @@ Descargá y descomprimí el código del candidato desde GitHub. Necesitás Pytho
 - Windows · abrí `Instalar.cmd` con el lanzador de Python instalado. También podés usar `py -3 -I scripts/community_wizard.py`.
 - Linux · desde la raíz ejecutá `python3 -I scripts/community_wizard.py`.
 
-Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Pulsá **Instalar Ads, Tag Manager y Analytics** para preparar los tres servicios juntos. Si preferís elegir, marcá los que necesites y pulsá **Instalar selección**. El asistente descarga paquetes, crea entornos independientes y ejecuta una demo local si elegiste medición. Cada inicio crea un perfil nuevo al instalar.
+Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Pulsá **Instalar Ads, Tag Manager y Analytics** para preparar los tres servicios juntos. Si preferís elegir, marcá los que necesites y pulsá **Instalar selección**. El asistente descarga los paquetes y verifica las dependencias. El acceso a Google se comprueba por separado.
+
+### Si el asistente se cerró después de instalar
+
+En macOS y Linux, si aparece **Los tres servicios ya están instalados**, revisá la carpeta indicada y pulsá **Continuar con Google**. Solo se ofrece la instalación compatible más reciente con ambos entornos listos y sin perfil de cuenta ni permisos guardados. Si no reconocés esa instalación, cerrá el asistente o elegí **Crear otro perfil**.
+
+Los archivos `ads.ready` y `measurement.ready` indican que ambos entornos pasaron la verificación de dependencias. Todavía puede faltar la autorización de Google. Después de cerrar la Terminal, la dirección anterior deja de funcionar. Abrí la nueva pestaña que genera el asistente. No borres carpetas hasta comprobar qué perfil usa cada cliente.
 
 ### Mientras se instala
 

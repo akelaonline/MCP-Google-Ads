@@ -207,3 +207,52 @@ def test_install_retry(tmp_path, monkeypatch):
     w.install(tmp_path, "ads", stages.append)
     assert len(calls) == len(stages) == 3
     assert all("Google Ads" in label for label in stages)
+
+
+@pytest.fixture
+def pending(tmp_path, monkeypatch):
+    if w.os.name != "posix":
+        pytest.skip("POSIX local profiles")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    home = w.create_home()
+    for kind in ("ads", "measurement"):
+        exe = w.python_for(home, kind)
+        exe.parent.mkdir(parents=True)
+        exe.touch(mode=0o700)
+        w.write(home / (kind + ".ready"), True)
+    return home
+
+
+def test_resume_without_install(pending, monkeypatch):
+    monkeypatch.setattr(w, "install", lambda *_: pytest.fail("unexpected install"))
+    a, b = w.Wizard(), w.Wizard()
+    for wizard in (a, b):
+        assert wizard.act({"op": "pending"})["name"] == pending.name
+    request = {"op": "resume", "name": pending.name}
+    a.act(request)
+    try:
+        assert a.ready and a.home == pending and not a.connected
+        with pytest.raises(w.SetupError):
+            b.act(request)
+    finally:
+        a.handle.close()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ads-grant.json",
+        "profile.json",
+        "key.json",
+        "mcp.json",
+        "launch.py",
+        "measurement.ready",
+    ],
+)
+def test_resume_guard(pending, name):
+    wizard = w.Wizard()
+    wizard.act({"op": "pending"})
+    (pending / name).write_text("unexpected")
+    assert w.pending_profile() is None
+    with pytest.raises(w.SetupError):
+        wizard.act({"op": "resume", "name": pending.name})

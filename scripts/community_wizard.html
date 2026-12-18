@@ -40,7 +40,9 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <p id="stage" role="status"></p>
 <progress aria-label="Instalando"></progress>
 <p id="elapsed"></p><p class="hint" id="notice"></p></div>
-<div id="setup"><h1>¿Qué querés conectar?</h1>
+<div id="setup"><div id="pending" class="hint" hidden><h2>Los tres servicios ya están instalados</h2>
+<p id="found"></p><button id="resume">Continuar con Google →</button>
+<button class="secondary" id="fresh">Crear otro perfil</button></div><div id="freshSetup"><h1>¿Qué querés conectar?</h1>
 <p>Creá un perfil independiente en esta computadora. Tus instalaciones actuales se conservan.</p>
 <button id="all">Instalar Ads, Tag Manager y Analytics →</button>
 <h2>O elegí los servicios por separado</h2>
@@ -48,7 +50,7 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <label><input type="checkbox" value="gtm"><div><b>Google Tag Manager</b><span>Revisá contenedores, etiquetas y activadores en modo lectura.</span></div></label>
 <label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos en modo lectura.</span></div></label>
 <details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. Si todavía no tenés el cliente de escritorio, te guiamos para crearlo con tu propio proyecto de Google Cloud. Reservá 2 GB para los entornos y archivos temporales.</p></details>
-<footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar selección →</button></footer></div>
+<footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar selección →</button></footer></div></div>
 </section>
 <section hidden>
 <h1>Conectá tu cuenta de Google</h1>
@@ -276,7 +278,9 @@ if(!token){$("all").disabled=true;$("install").disabled=true;statusText("Volvé 
 $("install").onclick=()=>{
  services=[...document.querySelectorAll('section:first-of-type input:checked')].map(x=>x.value);
  if(!services.length)return statusText("Seleccioná al menos un servicio.","error");
- return action({op:"install",services},"Al terminar, vas a poder conectar tu cuenta de Google.",()=>{
+ return action({op:"install",services},"Al terminar, vas a poder conectar tu cuenta de Google.",googleStep)
+};
+function googleStep(){
  $("apis").replaceChildren();
  for(const [name,id] of services.flatMap(s=>apis[s])){
  const link=document.createElement("a");
@@ -285,8 +289,17 @@ $("install").onclick=()=>{
  }
  $("adsnote").hidden=!services.includes("ads");
  show(1);$("connect").textContent="Conectar "+names[services[0]]+" →";
- })
-};
+}
+if(token)action({op:"pending"},"Buscando instalaciones pendientes…",d=>{
+ if(!d.name)return;
+ $("pending").hidden=false;$("freshSetup").hidden=true;
+ $("found").textContent="Retomá "+d.name+" sin volver a descargar los paquetes. Todavía falta autorizar tu cuenta.";
+ $("fresh").onclick=()=>{$("pending").hidden=true;$("freshSetup").hidden=false};
+ $("resume").onclick=()=>{
+  services=["ads","gtm","ga4"];
+  return action({op:"resume",name:d.name},"Recuperando el perfil…",googleStep)
+ };
+});
 $("connect").onclick=async()=>{
  if(!clientRaw||reading)return statusText("Comprobá primero los datos del cliente.","error");
  const provider=services[connected.length];

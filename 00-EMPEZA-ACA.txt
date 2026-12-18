@@ -10,7 +10,10 @@ Linux     Desde esta carpeta, ejecutá python3 -I scripts/community_wizard.py
 Si macOS no puede verificar el archivo, leé la sección de Mac en docs/ASISTENTE.md
 antes de decidir si querés abrirlo. No desactives las protecciones del equipo.
 
-Cuando se abra el navegador, pulsá “Instalar Ads, Tag Manager y Analytics”.
+Si el asistente reconoce tu instalación anterior, pulsá “Continuar con Google”.
+Así retomás el paso de autorización sin volver a instalar los paquetes.
+
+Para una instalación nueva, pulsá “Instalar Ads, Tag Manager y Analytics”.
 Dejá la Terminal y la pestaña abiertas. El asistente avanza solo.
 Si falla una descarga, usá “Reintentar” en esa misma pestaña.
 

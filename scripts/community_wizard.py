@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import csv
+import hashlib
 import json
 import os
 import re
@@ -495,6 +496,80 @@ def add_claude(target, config):
     return {"backup": str(backup) if original is not None else None}
 
 
+def pending_profile():
+    """Find the most recent private, unconfigured pair of local environments."""
+    if os.name != "posix":
+        return None
+    accepted = {
+        hashlib.sha256(HERE.read_bytes()).hexdigest(),
+        "44bc9fa1d9a4e2ad5fd94451a0249ff0b6374381b45a654d015003f313f98832",
+        "c7db1ce988b6e04f441aaceb6e4d78d326e2cf93bd105f18adb576a12c3b3308",
+    }
+    matches = []
+    for home in Path.home().glob("google-mcp-*"):
+        try:
+            if not re.fullmatch(r"google-mcp-[a-z0-9_]{8}", home.name):
+                continue
+            info = home.lstat()
+            if (
+                home.is_symlink()
+                or not home.is_dir()
+                or info.st_uid != os.getuid()
+                or info.st_mode & 0o077
+            ):
+                continue
+            launcher = home / "launch.py"
+            allowed = {
+                "launch.py",
+                "ads",
+                "measurement",
+                "ads.ready",
+                "measurement.ready",
+                "__pycache__",
+                "measurement.db",
+                "measurement.db-shm",
+                "measurement.db-wal",
+                ".DS_Store",
+            }
+            if any(
+                item.name not in allowed or item.is_symlink() for item in home.iterdir()
+            ):
+                continue
+            if (
+                not launcher.is_file()
+                or launcher.stat().st_size > 100000
+                or hashlib.sha256(launcher.read_bytes()).hexdigest() not in accepted
+            ):
+                continue
+            if all(
+                (home / f"{kind}.ready").is_file()
+                and (home / f"{kind}.ready").read_bytes() == b"true"
+                and python_for(home, kind).is_file()
+                and os.access(python_for(home, kind), os.X_OK)
+                for kind in ("ads", "measurement")
+            ):
+                matches.append(((home / "measurement.ready").stat().st_mtime_ns, home))
+        except OSError:
+            continue
+    return max(matches)[1] if matches else None
+
+
+def claim_profile(home):
+    if os.name != "posix":
+        return None
+    import fcntl
+
+    handle = (home / "launch.py").open("rb")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise SetupError(
+            "Ya hay otro asistente usando este perfil. Cerralo antes de continuar."
+        ) from None
+    return handle
+
+
 class Wizard:
     def __init__(self):
         self.home = None
@@ -504,6 +579,8 @@ class Wizard:
         self.selected = None
         self.lock = threading.Lock()
         self.ready = False
+        self.handle = None
+        self.candidate = None
         self.progress = ("Preparando la instalación", time.monotonic())
 
     def report(self, message):
@@ -521,6 +598,24 @@ class Wizard:
 
     def act(self, request):
         op = request["op"]
+        if op == "pending" and self.home is None:
+            self.candidate = pending_profile()
+            return {"name": self.candidate.name if self.candidate else None}
+        if op == "resume" and self.home is None:
+            if (
+                not self.candidate
+                or pending_profile() != self.candidate
+                or request.get("name") != self.candidate.name
+            ):
+                raise SetupError(
+                    "El perfil ya no está disponible. Cerrá y volvé a abrir el asistente."
+                )
+            self.handle = claim_profile(self.candidate)
+            self.home = self.candidate
+            self.selected = ["ads", "gtm", "ga4"]
+            self.ready = True
+            self.report("Entornos recuperados. Continuá con Google en el navegador.")
+            return {"home": str(self.home)}
         if op == "install":
             selected = request["services"]
             if (
@@ -533,12 +628,12 @@ class Wizard:
                 raise SetupError("Abrí otro asistente para cambiar la selección.")
             self.selected = selected
             self.report("Preparando tu perfil privado")
-            self.home = self.home or create_home()
+            if self.home is None:
+                self.home = create_home()
+                if (self.home / "launch.py").exists():
+                    self.handle = claim_profile(self.home)
             for kind in self.kinds():
                 install(self.home, kind, self.report)
-            if "measurement" in self.kinds():
-                self.report("Probando medición con datos de ejemplo")
-                worker(self.home, "demo", "measurement")
             self.report("Instalación lista. Continuá en el navegador.")
             self.ready = True
             return {"home": str(self.home)}
@@ -712,7 +807,13 @@ def serve():
         while not finished.is_set() and (
             time.monotonic() < deadline or wizard.lock.locked()
         ):
-            http.handle_request()
+            try:
+                http.handle_request()
+            except KeyboardInterrupt:
+                print("Asistente cerrado. Se conservaron los archivos locales.")
+                break
+        if wizard.handle:
+            wizard.handle.close()
 
 
 if __name__ == "__main__":
