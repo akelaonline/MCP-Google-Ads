@@ -20,6 +20,19 @@ Esperá **Demo OK**. La demo usa SQLite temporal, el cliente GTM v2 con transpor
 - [ChatGPT por túnel](CHATGPT.md) y [Claude Desktop](CLAUDE_DESKTOP.md). Conservá una base propia por perfil. Empezá con solo lectura.
 - [GTM y GA4](MEASUREMENT_STATUS.md). Usá $HOME/.google-community-mcp/measurement como entorno. Para instalar el navegador opcional ejecutá `"$HOME/.google-community-mcp/measurement/bin/playwright" install chromium`. La demo no lo requiere.
 
+### Si ya tenés un sitio
+
+El laboratorio del apartado 6 es opcional. Para revisar una URL pública con Measurement Ops y Chromium, pedí:
+
+> Usá audit_site_url con mi URL y max_pages=1. Mostrame los contenedores observados y cualquier ambigüedad. No cambies etiquetas, no publiques ni instales nada.
+
+La auditoría abre la página y podría registrar una visita. Para este paso alcanza la URL. No hace falta registrar el sitio, autorizar Google ni dar acceso al hosting. La administración por API requiere permisos sobre los recursos elegidos. Podés registrar el dominio con register_site usando solo key y domain. Los valores predeterminados son other y manual.
+
+- **Un script observado**. Revisá el ID y reutilizá la instalación existente. La presencia del script no acredita que GA4 reciba eventos.
+- **Varios contenedores o posible duplicación**. Revisá el propósito de cada uno antes de elegir. El cargador clásico y el script que inserta pueden corresponder a un único contenedor.
+- **Solo código en línea, solo iframe o sin detección**. Revisá consentimiento, integraciones nativas, carga diferida y dominios propios. No agregues código por defecto.
+- **Instalación inicial confirmada**. Usá la integración del CMS o pedí gtm_get_web_snippet con account_id y container_id numéricos y expected_public_id de tipo GTM-. Esta consulta de lectura obtiene el fragmento oficial de un contenedor web. No lo instala. site_deployment_plan ofrece instrucciones generales para plataformas sin adaptador.
+
 ## 3. Consultá históricos
 
 Pedí a tu asistente «Usá get_campaign_history para el año calendario 2022, con granularity auto. Agrupá los resultados por campaña y mes, indicando moneda». La herramienta consulta la zona horaria de la cuenta. Para intervalos anteriores a 37 meses usa resolución mensual en todo el informe y exige meses completos. Rechaza pedidos de días antiguos o períodos fuera de 11 años. Conserva el intervalo solicitado. El GAQL libre sigue siendo literal, sin reescrituras. [Política de Google](https://developers.google.com/ads/blog/posts/2026/05/new-data-retention-policy-for-google).

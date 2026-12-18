@@ -6,6 +6,7 @@ from functools import lru_cache
 from fastmcp import FastMCP
 
 from .astro import build_astro_measurement_plan
+from .container_detection import inspect_container, PUBLIC
 from .credentials import credential_configuration_status
 from .ga4 import GA4ReadOnly
 from .ga4_admin import GA4AdminReadOnly, _host
@@ -96,8 +97,8 @@ def list_sites() -> list[dict]:
 def register_site(
     key: str,
     domain: str,
-    platform: str,
-    deployment_mode: str,
+    platform: str = "other",
+    deployment_mode: str = "manual",
     repository: str | None = None,
     wordpress_endpoint: str | None = None,
     gtm_account_id: str | None = None,
@@ -211,7 +212,9 @@ def onboard_site_measurement(site_key: str) -> dict:
 
     observed_gtm = tracking.get("gtm_ids", [])
     if not google.gtm_container_id:
-        if len(observed_gtm) == 1:
+        pages = audit.get("pages", [])
+        status = ((pages[0].get("gtm_evidence") or {}).get("status") if pages else None)
+        if len(observed_gtm) == 1 and status == "script_observed" and _host(pages[0]["url"]) == _host(site.domain):
             discovered = _gtm().discover_container(public_id=observed_gtm[0])
             google = replace(
                 google,
@@ -220,10 +223,12 @@ def onboard_site_measurement(site_key: str) -> dict:
                 gtm_public_id=discovered["public_id"],
             )
             notes.append(f"linked observed GTM container {discovered['public_id']}")
+        elif len(observed_gtm) == 1:
+            notes.append("review page origin and GTM evidence before linking")
         elif len(observed_gtm) > 1:
             notes.append("multiple GTM public IDs observed; no container was auto-linked")
         else:
-            notes.append("no GTM public ID observed; site may need a new GTM installation")
+            notes.append("GTM not observed; check consent, custom loaders and site settings before installing")
 
     observed_ga4 = tracking.get("ga4_ids", [])
     if not google.ga4_property_id:
@@ -376,11 +381,41 @@ def wordpress_measurement_plan(site_key: str) -> dict:
 def site_deployment_plan(site_key: str, layout_path: str = "src/layouts/Layout.astro") -> dict:
     """Return the platform-specific GTM installation plan without changing production."""
     site = registry.get(site_key)
-    if site.platform == SitePlatform.WORDPRESS:
-        return wordpress_measurement_plan(site_key)
+    if site.platform == SitePlatform.WORDPRESS and site.wordpress_endpoint:
+        return wordpress_measurement_plan.fn(site_key)
     if site.platform == SitePlatform.ASTRO:
-        return astro_measurement_plan(site_key, layout_path)
-    raise ValueError(f"no automated deployment plan for platform {site.platform.value}")
+        return astro_measurement_plan.fn(site_key, layout_path)
+    return {
+        "mode": "manual",
+        "domain": site.domain,
+        "public_id": site.google.gtm_public_id,
+        "precondition": "Audit first. Reuse existing GTM. Check consent and native integrations if inconclusive.",
+        "steps": [
+            "Confirm the intended container and that installation is needed.",
+            "Use the CMS integration or gtm_get_web_snippet with the confirmed IDs, never both.",
+            "Review the change, save a backup and verify the container and events separately.",
+        ],
+    }
+
+
+@mcp.tool()
+def gtm_get_web_snippet(account_id: str, container_id: str, expected_public_id: str) -> dict:
+    """Read the official web snippet for one confirmed container. Never install it automatically."""
+    if not all(x.isascii() and x.isdecimal() for x in (account_id, container_id)):
+        raise ValueError("Numeric GTM IDs required")
+    if not PUBLIC.fullmatch(expected_public_id):
+        raise ValueError("Expected GTM public ID required")
+    path = f"accounts/{account_id}/containers/{container_id}"
+    containers = _gtm()._service.accounts().containers()
+    metadata = containers.get(path=path).execute()
+    expected = expected_public_id.upper()
+    if metadata.get("path") != path or metadata.get("publicId") != expected or "web" not in metadata.get("usageContext", []):
+        raise ValueError("Web container identity mismatch")
+    snippet = containers.snippet(path=path).execute().get("snippet") or ""
+    evidence = inspect_container(snippet)
+    if evidence["ids"] != [expected] or evidence["status"] not in ("inline_only", "script_observed"):
+        raise ValueError("Missing, conflicting or unrecognized web snippet")
+    return {"public_id": expected, "snippet": snippet, "installation_performed": False}
 
 
 @mcp.tool()

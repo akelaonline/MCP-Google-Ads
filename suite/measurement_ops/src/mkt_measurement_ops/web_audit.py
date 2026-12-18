@@ -8,8 +8,8 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from urllib.parse import urlparse
 
+from .container_detection import inspect_container
 
-_GTM_RE = re.compile(r"\bGTM-[A-Z0-9]+\b", re.IGNORECASE)
 _GA4_RE = re.compile(r"\bG-[A-Z0-9]+\b", re.IGNORECASE)
 _ADS_RE = re.compile(r"\bAW-[0-9]+\b", re.IGNORECASE)
 _DOWNLOAD_RE = re.compile(r"\.(pdf|zip|docx?|xlsx?|pptx?|csv|rar|7z|mp4|mp3)(?:[?#]|$)", re.IGNORECASE)
@@ -29,6 +29,8 @@ class PageAudit:
     ga4_ids: tuple[str, ...]
     ads_ids: tuple[str, ...]
     form_providers: tuple[str, ...]
+
+    gtm_evidence: dict | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -272,6 +274,7 @@ class WebAuditor:
                     form["purpose"] = classify_form(form)
                     classified_forms.append(form)
 
+                evidence = inspect_container(html)
                 audit = PageAudit(
                     url=page.url,
                     title=str(extracted.get("title", "")),
@@ -281,7 +284,8 @@ class WebAuditor:
                     email_links=email,
                     download_links=downloads,
                     internal_links=internal,
-                    gtm_ids=tuple(sorted(set(_GTM_RE.findall(html.upper())))),
+                    gtm_ids=tuple(evidence["ids"]),
+                    gtm_evidence=evidence,
                     ga4_ids=tuple(sorted(set(_GA4_RE.findall(html.upper())))),
                     ads_ids=tuple(sorted(set(_ADS_RE.findall(html.upper())))),
                     form_providers=providers_on_page,
