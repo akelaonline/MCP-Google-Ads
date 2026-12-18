@@ -25,7 +25,7 @@ Si el aviso ya desapareció, intentá abrir el archivo otra vez y volvé a Priva
 
 ## 2. Prepará Google una vez
 
-Elegí **Es mi primera vez** para recorrer los cuatro pasos. Si ya creaste tu cliente, pulsá **Ya tengo el JSON de escritorio**. El asistente nunca te pide que escribas tu contraseña de Google. Iniciá sesión únicamente en Google.
+Elegí **Es mi primera vez** para recorrer los cuatro pasos. Si ya creaste tu cliente, pulsá **Ya tengo un cliente OAuth**. El asistente nunca te pide que escribas tu contraseña de Google. Iniciá sesión únicamente en Google.
 
 La guía abre la consola en otra pestaña. Asegurate de que siempre esté seleccionado el mismo proyecto. El botón **Continuar** avanza la explicación. La verificación real del acceso ocurre después de autorizar. No necesitás crear una cuenta de servicio ni copiar códigos de autorización.
 
@@ -39,12 +39,17 @@ La guía abre la consola en otra pestaña. Asegurate de que siempre esté selecc
    | GA4 | [Analytics Admin](https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com) y [Analytics Data](https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com) |
 
 3. En [Google Auth Platform](https://console.cloud.google.com/auth/overview) configurá nombre, correo de asistencia, audiencia y contacto. Para una app externa en pruebas agregá tu correo a los usuarios de prueba en [Público](https://console.cloud.google.com/auth/audience). Google puede pedirte volver a autorizar más adelante.
-4. En [Clientes](https://console.cloud.google.com/auth/clients) creá un cliente OAuth de tipo **Aplicación de escritorio**. Descargá el JSON al crearlo. Guardalo en una carpeta privada fuera del repositorio.
+4. En [Clientes](https://console.cloud.google.com/auth/clients) creá un cliente OAuth de tipo **Aplicación de escritorio**. El JSON es opcional si disponés del ID completo y el secreto del cliente. Guardá tus credenciales en un lugar privado fuera del repositorio.
 5. Para Ads verificá el [nivel de acceso del proyecto](https://developers.google.com/google-ads/api/docs/access-levels). Con acceso de prueba usá cuentas de prueba.
 
 ## 3. Conectá y elegí el alcance
 
-Elegí el JSON en el asistente. Si el archivo corresponde a una cuenta de servicio, a una app web o a una sesión anterior, volvé al paso **Clientes**. La validación del formato ocurre en tu computadora. Pulsá **Conectar** para cada servicio y aceptá en Google con la cuenta correcta. Volvé al asistente después de cada autorización. La aplicación comprueba el acceso con una consulta de lectura.
+En **Ya tengo un cliente OAuth** usá una de estas opciones.
+
+- **Con archivo**. Desde Finder o el Explorador arrastrá tu JSON al recuadro. También podés usar el selector. Si el selector se queda abierto, cerralo con Esc y usá el recuadro. En Mac, ⌘ + Shift + G abre una ruta en Finder.
+- **Sin archivo**. Abrí **Ingresar ID y secreto sin archivo**, completá los dos datos de tu cliente OAuth de escritorio y pulsá **Verificar datos**. Usá solo la página local iniciada por el asistente en 127.0.0.1. Nunca envíes credenciales al chat. Si solo conservás el ID, usá el archivo original si lo tenés.
+
+Ambas opciones usan el mismo inicio de sesión OAuth. El archivo solo transporta la configuración del cliente. Si el archivo corresponde a una cuenta de servicio, a una app web o a una sesión anterior, volvé al paso **Clientes**. La validación del formato ocurre en tu computadora. Pulsá **Conectar** para cada servicio y aceptá en Google con la cuenta correcta. Volvé al asistente después de cada autorización. La aplicación comprueba el acceso con una consulta de lectura.
 
 - **Ads** ofrece los IDs accesibles directamente. Marcá MCC solo si elegiste una cuenta administradora y querés incluir sus clientes habilitados. Google otorga un permiso amplio de Ads. El servidor local aplica solo lectura por defecto. Para editar tenés que marcar ambas casillas. Todas las autoaprobaciones siguen apagadas.
 - **GTM y GA4** solicitan permisos de lectura por separado. La cuenta de Google define qué recursos se pueden consultar. Usá una identidad con permisos limitados si trabajás con varios clientes.
