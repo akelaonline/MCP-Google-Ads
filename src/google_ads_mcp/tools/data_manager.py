@@ -491,6 +491,53 @@ def register(mcp, ctx: AppContext) -> None:
         )
 
     @mcp.tool()
+    def upload_conversion_data_manager(
+        customer_id: str, conversion_action_id: str, transaction_id: str,
+        conversion_date_time: str, conversion_value: float, currency_code: str,
+        ad_user_data_consent: str, ad_personalization_consent: str,
+        gclid: str | None = None, gbraid: str | None = None, wbraid: str | None = None,
+        email_sha256: str | None = None, phone_sha256: str | None = None,
+        validate_only: bool = True,
+    ) -> dict:
+        """Propose a web-originated offline click or enhanced lead via Data Manager.
+
+        Supply one click ID and/or locally normalized SHA-256 hex contact digests.
+        Never send raw contact data. Pass explicit CONSENT_GRANTED for ad user
+        data and CONSENT_GRANTED or CONSENT_DENIED for personalization. Validation
+        sends data to Google after confirmation. Use a stable opaque transaction
+        ID. Reusing an ID can adjust an existing conversion. Check request status.
+        """
+        from ..event_ingest import event_body, submit
+        from .conversions import _ensure_upload_click_action
+
+        customer = _customer(ctx, customer_id)
+        if not re.fullmatch("[1-9][0-9]*",conversion_action_id):
+            raise ValueError("Invalid conversion action ID")
+        body = event_body(_destination(ctx, customer, conversion_action_id, None),
+            transaction_id=transaction_id, timestamp=conversion_date_time, currency=currency_code,
+            amount=conversion_value, gclid=gclid,gbraid=gbraid,wbraid=wbraid,
+            email_sha256=email_sha256,phone_sha256=phone_sha256,
+            user_consent=ad_user_data_consent, ads_consent=ad_personalization_consent,
+            validate_only=validate_only)
+        dm.require_configured()
+
+        def execute():
+            _ensure_upload_click_action(ctx, customer, conversion_action_id)
+            return submit(dm,body)
+
+        mode="Validate only" if validate_only else "Submit LIVE"
+        return ctx.safety.propose(
+            tool_name="upload_conversion_data_manager", customer_id=customer,
+            description=f"{mode} via Data Manager for {customer}, action {conversion_action_id}, "
+                        f"{conversion_value} {currency_code}, event {body['events'][0]['eventTimestamp']}, "
+                        f"transaction digest {_hash(transaction_id)[:12]}",
+            payload={"conversion_action_id":conversion_action_id,"conversion_value":conversion_value,
+                     "currency_code":currency_code,"validate_only":validate_only,"consent":body["consent"],
+                     "enhanced":"userData" in body["events"][0]},
+            execute=execute,
+        )
+
+    @mcp.tool()
     def get_data_manager_request_status(request_id: str) -> dict:
         """Retrieve processing diagnostics for a Data Manager ingestion/removal request."""
         value = str(request_id).strip()

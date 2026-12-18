@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google MCP · Asistente local</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#122344;font:16px/1.5 system-ui,sans-serif}
+header,main{width:min(92%,850px);margin:auto}header,footer,button,label{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;padding:32px 0 42px}header b{letter-spacing:-.5px;font-size:19px}
+i{display:inline-block;background:#166955;width:10px;height:10px;border-radius:50%;margin-right:7px}
+small,span,p{color:#53617a}small{font-size:13px}nav{display:flex;gap:10px;margin:0 0 20px}nav span{flex:1;border-top:4px solid #d9dfeb;padding-top:10px;font-weight:600;font-size:14px}nav .on{border-color:#2356cc;color:#174abe}
+article{background:white;border:1px solid #dde3ee;border-radius:20px;box-shadow:0 10px 35px #172c5a09;padding:clamp(20px,5vw,44px)}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;letter-spacing:-1px;margin:0 0 12px}h2{font-size:18px;margin:24px 0 10px}p{margin:0 0 22px}
+label{border-radius:12px;border:1px solid #dae1ee;margin:10px 0;padding:16px;cursor:pointer}label:has(input:checked){border-color:#3863c8;background:#f5f8ff}
+label span{display:block;font-size:14px;margin-top:3px}input[type=checkbox]{accent-color:#194ec9;width:19px;height:19px;flex-shrink:0}
+button,select,input[type=file]{font:inherit;border-radius:9px;padding:12px 18px;max-width:100%}button{border:0;background:#1d4ec3;color:white;font-weight:600;cursor:pointer}
+button:hover{background:#10399c}button:disabled{opacity:.55;cursor:wait}footer{justify-content:space-between;flex-wrap:wrap;margin-top:24px}
+a{color:#194ba9}details{margin-top:19px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f4fa;padding:14px;border-radius:10px;font-size:13px}
+#msg{font-weight:600;margin:13px 0;overflow-wrap:anywhere}#msg.error{color:#ac2d26}#msg.busy:before{content:"";display:inline-block;width:13px;height:13px;border:2px solid #c1d3ff;border-top-color:#154fcb;border-radius:50%;animation:spin 1s linear infinite;margin-right:10px}
+@keyframes spin{to{transform:rotate(360deg)}}.hint{background:#f1f6ff;border-radius:10px;padding:14px;color:#2c487e;font-size:14px}
+[hidden]{display:none!important}#home{overflow-wrap:anywhere}input[type=file],select{border:1px solid #b8c5de;width:100%;background:white}#quit{font-size:14px;background:transparent;color:#3e516f;margin:15px auto}
+@media(max-width:530px){header{padding:20px 0}nav span{font-size:12px}button{width:100%;justify-content:center}}
+.secondary{background:#edf3ff;color:#17449b;margin-top:12px}.secondary:hover{background:#dbe7ff}
+#apis a{display:block;padding:12px 15px;border:1px solid #cedaf2;border-radius:10px;margin:8px 0;font-weight:600;text-decoration:none}
+#apis a:hover{background:#f1f6ff}#checked{color:#166955;margin:12px 0}
+.step h2{margin-top:8px}#guide footer .secondary{margin:0}#guide footer{margin-bottom:14px}
+.step a{overflow-wrap:anywhere}#adsnote{margin-top:16px}#again{margin-top:18px}
+#drop{padding:18px;border:2px dashed #93aed5;background:#f7faff;border-radius:14px}
+#drop.over{border-color:#2356cc;background:#e4edff}#drop p,#manual p{font-size:14px;margin:6px 0 14px}
+#manual label{padding:0;margin:12px 0 4px;border:none;font-size:14px}
+#manual input{width:100%;border:1px solid #b8c5de;border-radius:9px;font:inherit;padding:10px}
+#manual summary{color:#194ba9}#file{font-size:14px;padding:10px}
+progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;margin:24px 0 10px}#elapsed{font-variant-numeric:tabular-nums;font-size:14px}#all{width:100%;justify-content:center}
+#wrong{background:#fff6ef;border:1px solid #df9874;border-radius:12px;padding:16px;margin:12px 0}
+#wrong h2{color:#962800;margin:0 0 8px}#wrong p{margin:6px 0 12px}
+#wrong button{margin:6px 0 12px}#wrong a{display:inline-block}
+</style></head>
+<body><header><b>Google MCP <span> / Community</span></b><small><i></i>Sesión local</small></header>
+<main>
+<nav><span>01 Servicios</span><span>02 Google</span><span>03 Acceso</span><span>04 Conectar</span></nav>
+<article>
+<section>
+<div id="running" hidden>
+<h1>Instalando en tu computadora</h1>
+<p id="stage" role="status"></p>
+<progress aria-label="Instalando"></progress>
+<p id="elapsed"></p><p class="hint" id="notice"></p></div>
+<div id="setup"><div id="maintenance" hidden>
+<h1>Encontramos una instalación en este equipo</h1>
+<p>Elegí el módulo que querés actualizar o reparar. Se conserva su configuración y se guarda una copia del entorno anterior.</p>
+<select id="target" aria-label="Instalación local"></select>
+<p id="details"></p>
+<label><input type="checkbox" id="stopped">Cerré Claude Desktop y detuve los servidores y túneles que usan este módulo.</label>
+<button id="update">Actualizar mi instalación</button>
+<button id="restore" class="secondary" hidden>Volver a la versión anterior</button>
+<details><summary>Reparar instalación</summary><p>Reinstalá el paquete de esta descarga y revisá sus dependencias. Conservá la carpeta del proyecto anterior si la usabas para arrancar el servidor.</p>
+<button id="repair" class="secondary">Reparar instalación</button></details>
+<p id="updatedModule" role="status"></p>
+<button id="add" class="secondary">Agregar servicios</button>
+<button id="another" class="secondary">Instalar por primera vez</button>
+</div>
+<div id="pending" class="hint" hidden><h2>Los tres servicios ya están instalados</h2>
+<p id="found"></p><button id="resume">Continuar con Google →</button>
+<button class="secondary" id="fresh">Crear otro perfil</button></div><div id="freshSetup"><h1>¿Qué querés conectar?</h1>
+<p>Creá un perfil independiente en esta computadora. Tus instalaciones actuales se conservan.</p>
+<button id="all">Instalar Ads, Tag Manager y Analytics →</button>
+<h2>O elegí los servicios por separado</h2>
+<label><input type="checkbox" value="ads" checked><div><b>Google Ads</b><span>Consultá campañas de una cuenta o de un administrador MCC.</span></div></label>
+<label><input type="checkbox" value="gtm"><div><b>Google Tag Manager</b><span>Revisá contenedores, etiquetas y activadores en modo lectura.</span></div></label>
+<label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos en modo lectura.</span></div></label>
+<details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. Si todavía no tenés el cliente de escritorio, te guiamos para crearlo con tu propio proyecto de Google Cloud. Reservá 2 GB para los entornos y archivos temporales.</p></details>
+<footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar selección →</button></footer></div></div>
+<p><a href="https://github.com/akelaonline/MCP-Google-Ads/releases" target="_blank" rel="noreferrer">Buscar actualizaciones en GitHub ↗</a></p></section>
+<section hidden>
+<h1>Conectá tu cuenta de Google</h1>
+<p>Tu proyecto, tus permisos y tus cuotas. Cada enlace abre Google en otra pestaña. Volvé acá después de cada paso.</p>
+<div id="choices">
+<button id="new">Es mi primera vez →</button>
+<button class="secondary" id="existing">Ya tengo un cliente OAuth</button>
+</div>
+<div id="guide" hidden>
+<small id="progress" aria-live="polite"></small>
+<div class="step">
+<h2>Elegí tu proyecto</h2>
+<p>Usá tu propia cuenta de Google. Si ya tenés un proyecto, elegilo. Si creás uno, podés llamarlo «Mi MCP local». Esperá a que aparezca seleccionado arriba en la consola.</p>
+<a href="https://console.cloud.google.com/projectselector2/home/dashboard" target="_blank" rel="noreferrer">Elegir proyecto ↗</a> · <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">Crear proyecto ↗</a>
+</div>
+<div class="step">
+<h2>Activá las API que vas a usar</h2>
+<p>En cada enlace revisá el proyecto de arriba y pulsá <b>Habilitar</b>. Si aparece <b>Administrar</b>, ya está activa.</p>
+<div id="apis"></div>
+<p id="adsnote" class="hint">Para consultar cuentas reales de Ads, comprobá el <a href="https://developers.google.com/google-ads/api/docs/api-policy/access-levels" target="_blank" rel="noreferrer">nivel de acceso del proyecto ↗</a>. El nivel Test solo permite cuentas de prueba.</p>
+</div>
+<div class="step">
+<h2>Configurá quién puede entrar</h2>
+<p>Abrí <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">Google Auth Platform ↗</a>. Si aparece <b>Comenzar</b>, indicá el nombre de tu app, correo de soporte, público y contacto. Para una cuenta personal elegí público externo.</p>
+<p>Si la app es externa y está en pruebas, entrá en <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noreferrer">Público ↗</a>, agregá tu correo como usuario de prueba y guardá. Google puede pedirte renovar el acceso.</p>
+</div>
+<div class="step">
+<h2>Creá tu cliente de escritorio</h2>
+<p>En <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Clientes ↗</a> pulsá <b>Crear cliente</b>. Elegí <b>Aplicación de escritorio</b>, asignale un nombre y pulsá <b>Crear</b>.</p>
+<p>Descargá el JSON o usá el ID y el secreto si los tenés disponibles. Guardá estos datos en privado, fuera del repositorio. Nunca los compartas por chat.</p>
+</div>
+<footer><button id="back" class="secondary">← Volver</button><button id="next">Continuar →</button></footer>
+<small>Estos pasos son una guía. El acceso se comprueba al conectar con Google.</small>
+</div>
+<div id="import" hidden>
+<h2>Usá tu cliente OAuth de escritorio</h2>
+<div id="sources">
+<div id="drop">
+<b>Arrastrá acá tu archivo JSON</b>
+<p>Buscá en Descargas el JSON de <b>Aplicación de escritorio</b>. Suele empezar con <b>client_secret_</b>. Podés arrastrarlo o elegirlo con el botón. Evitá mostrar su contenido en capturas.</p>
+<input id="file" type="file" accept=".json,application/json" aria-label="Archivo OAuth de escritorio">
+</div>
+<div id="wrong" hidden role="alert" tabindex="-1">
+<h2 id="reason"></h2>
+<p>El paso queda pendiente. Elegí el JSON de tu cliente OAuth de <b>Aplicación de escritorio</b>. Podés seguir acá sin reinstalar.</p>
+<button id="replaceFile">Elegir otro JSON</button>
+<p>Si ya tenés el ID y el secreto de escritorio, usá la opción sin archivo de abajo.</p>
+<a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Buscar o crear mi cliente en Google Cloud ↗</a>
+</div>
+<details id="manual">
+<summary>Ingresar ID y secreto sin archivo</summary>
+<p>Usá los datos de tu cliente de tipo Aplicación de escritorio. Nunca ingreses tu contraseña de Google ni un token. Si ya descargaste el archivo, arrastralo arriba.</p>
+<label for="cid">ID del cliente</label>
+<input id="cid" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="512" placeholder="…apps.googleusercontent.com">
+<label for="secret">Secreto del cliente</label>
+<input id="secret" type="password" autocomplete="off" maxlength="512">
+<button id="validate" class="secondary">Verificar datos</button>
+</details>
+</div>
+<p id="checked" role="status"></p>
+<small>Se procesa en esta computadora. Los permisos se guardan en tu perfil privado. Google pedirá autorización para cada servicio elegido.</small>
+<footer><small id="done"></small><button id="connect" hidden>Continuar con Google →</button></footer>
+<button id="again" class="secondary" hidden>Reiniciar el permiso pendiente</button>
+<button id="help" class="secondary">Ver los pasos de Google Cloud</button>
+</div>
+</section>
+<section hidden>
+<h1>Revisá el acceso</h1>
+<div id="ads">
+<h2>Cuenta de Google Ads</h2><select id="customer" aria-label="Cuenta de Google Ads"></select>
+<label><input id="manager" type="checkbox"><div><b>Es una cuenta administradora (MCC)</b><span>Incluye a sus clientes habilitados. Dejalo desmarcado para limitar el acceso al ID elegido.</span></div></label>
+<label><input id="editor" type="checkbox"><div><b>Habilitar edición supervisada de Ads</b><span>Desactivada por defecto. Cada cambio requiere confirmación. Las autoaprobaciones permanecen apagadas.</span></div></label>
+<label hidden id="warning"><input id="confirm" type="checkbox"><b>Entiendo que al confirmar un cambio puedo modificar campañas y gasto real.</b></label>
+</div>
+<p class="hint" id="measurement">GTM y GA4 solo permiten lectura de los servicios que autorizaste. La identidad de Google determina qué recursos quedan visibles. Para limitar el alcance, usá un usuario con acceso restringido.</p>
+<footer><small>Se inicia cada servidor para comprobar sus herramientas.</small><button id="finish">Verificar conexión →</button></footer>
+</section>
+<section hidden>
+<h1>Perfil listo</h1><p id="result"></p>
+<h2>¿Dónde querés usarlo?</h2>
+<details id="claudebox"><summary>Claude Desktop</summary>
+<p>Cerrá Claude completamente antes de agregar el perfil. Se conserva una copia del archivo anterior. Si ya existe un nombre igual, el asistente se detiene.</p>
+<button id="claude">Agregar a Claude y guardar respaldo</button></details>
+<details><summary>ChatGPT</summary><p>El túnel de OpenAI se configura aparte. Usá un túnel privado por servidor y el comando correspondiente como MCP_COMMAND. El asistente no pide la clave de OpenAI.</p><pre id="tunnel"></pre>
+<a href="https://developers.openai.com/api/docs/guides/secure-mcp-tunnels" target="_blank" rel="noreferrer">Guía de OpenAI</a></details>
+<details><summary>Configuración para clientes locales (stdio)</summary><p>Agregá las entradas a tu configuración existente. Los nombres de los campos pueden variar según el cliente.</p><pre id="config"></pre><button id="copy">Copiar configuración</button></details>
+<h2>Primera consulta</h2><p id="prompt"></p><small id="home"></small>
+</section>
+<div id="msg" role="status" aria-live="polite"></div>
+</article>
+<button id="quit">Cerrar el asistente</button></main>
+<script>
+const $=id=>document.getElementById(id), token=location.hash.slice(1);
+history.replaceState(null,"","/");
+let services=[],connected=[],accounts=[];
+const names={ads:"Google Ads",gtm:"Tag Manager",ga4:"Analytics 4"};
+const apis={
+ ads:[["Google Ads API","googleads"]],
+ gtm:[["Tag Manager API","tagmanager"]],
+ ga4:[["Google Analytics Admin API","analyticsadmin"],["Google Analytics Data API","analyticsdata"]]
+};
+let step=0;
+function guide(n){
+ step=n;
+ const steps=[...document.querySelectorAll(".step")];
+ $("choices").hidden=n!==-1;
+ $("guide").hidden=n<0||n>=steps.length;
+ $("import").hidden=n!==steps.length;
+ steps.forEach((e,i)=>e.hidden=i!==n);
+ $("progress").textContent="Google Cloud · "+(n+1)+" de "+steps.length;
+ $("next").textContent=n===steps.length-1?"Usar mi cliente →":"Continuar →";
+ statusText("");window.scrollTo(0,0);
+}
+$("new").onclick=()=>guide(0);
+$("existing").onclick=()=>guide(4);
+$("back").onclick=()=>guide(step-1);
+$("next").onclick=()=>guide(step+1);
+$("help").onclick=()=>guide(0);
+let clientRaw="",reading=false;
+function rejectFile(message){
+ $("reason").textContent=message;
+ $("wrong").hidden=false;
+ $("wrong").focus();
+ $("wrong").scrollIntoView({block:"center"});
+ statusText("");
+}
+$("replaceFile").onclick=()=>$("file").click();
+function resetClient(){
+ $("wrong").hidden=true;
+ statusText("");
+ clientRaw="";
+ $("connect").hidden=true;
+ $("checked").textContent="";
+}
+function clearInputs(){
+ $("file").value="";$("cid").value="";$("secret").value="";
+}
+async function inspect(raw){
+ await action({op:"inspect",client:raw},"Comprobando el formato en tu computadora…",()=>{
+  clientRaw=raw;
+  clearInputs();
+  $("manual").open=false;
+  $("checked").textContent="✓ Formato válido. Ahora autorizá el acceso en Google.";
+  $("wrong").hidden=true;
+  $("connect").hidden=false;
+  $("connect").scrollIntoView({block:"center"});
+ });
+}
+async function readClient(file){
+ if(reading||$("file").disabled||connected.length)return;
+ resetClient();
+ clearInputs();
+ if(!file||!file.size||file.size>32768)return rejectFile("Elegí un único JSON de escritorio de hasta 32 KB.");
+ reading=true;
+ let timer;
+ try{
+  statusText("Leyendo el archivo local…","busy");
+  const raw=await Promise.race([file.text(),new Promise((_,reject)=>{timer=setTimeout(reject,10000)})]);
+  let doc;
+  try{doc=JSON.parse(raw)}catch{return rejectFile("El archivo no contiene JSON válido.")}
+  if(doc?.type==="service_account"||doc?.private_key)return rejectFile("Elegiste una clave de cuenta de servicio.");
+  if(doc?.web)return rejectFile("Elegiste un cliente web.");
+  if(doc?.refresh_token||doc?.type==="authorized_user")return rejectFile("Elegiste una sesión guardada.");
+  if(!doc?.installed)return rejectFile("Este JSON no contiene un cliente de escritorio.");
+  await inspect(raw);
+  if(!clientRaw && $("msg").className==="error")rejectFile($("msg").textContent);
+ }catch{rejectFile("No se pudo leer el archivo. Descargalo en tu equipo o usá la opción sin archivo.")}
+ finally{clearTimeout(timer);reading=false}
+}
+$("file").onchange=()=>readClient($("file").files[0]);
+for(const e of ["dragover","drop"])window.addEventListener(e,event=>event.preventDefault());
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over")};
+$("drop").ondragleave=()=>$("drop").classList.remove("over");
+$("drop").ondrop=e=>{
+ e.preventDefault();$("drop").classList.remove("over");
+ const files=e.dataTransfer.files;
+ return readClient(files.length===1?files[0]:null);
+};
+$("cid").oninput=$("secret").oninput=resetClient;
+$("validate").onclick=()=>{
+ if(reading||connected.length)return;
+ resetClient();
+ const client_id=$("cid").value.trim(),client_secret=$("secret").value.trim();
+ if(!/^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(client_id)||!client_secret||/\s/.test(client_secret)){
+  return statusText("Revisá el ID y el secreto del cliente OAuth de escritorio.","error");
+ }
+ return inspect(JSON.stringify({installed:{client_id,client_secret,auth_uri:"https://accounts.google.com/o/oauth2/auth",token_uri:"https://oauth2.googleapis.com/token"}}));
+};
+$("again").onclick=()=>{
+ if(!window.confirm("¿Quitar el permiso local pendiente de "+names[services[connected.length]]+" para volver a elegir la cuenta? Las conexiones completadas se conservan."))return;
+ return action({op:"retry_identity",provider:services[connected.length],confirm:true},"Reiniciando…",()=>{
+ $("again").hidden=true;statusText("Ya podés volver a conectar con Google.");
+ })
+};
+function show(n){
+ document.querySelectorAll('section').forEach((e,i)=>e.hidden=i!==n);
+ document.querySelectorAll('nav span').forEach((e,i)=>e.classList.toggle('on',i<=n));window.scrollTo(0,0)
+}
+function statusText(text,cls=""){$("msg").className=cls;$("msg").textContent=text}
+function monitorInstall(install){
+ const panel=$("running"), start=Date.now();
+ let active=true,timer;
+ panel.hidden=false;
+ $("setup").hidden=true;
+ $("stage").textContent="Preparando tu perfil privado…";
+ $("elapsed").textContent="";
+ $("notice").textContent="Dejá abiertas esta página y la Terminal. El siguiente paso se abre solo.";
+ async function tick(){
+  if(!active)return;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),5000);
+  try{
+   const response=await fetch("/progress",{method:"POST",headers:{"X-Setup":token,"Content-Type":"application/json"},signal:controller.signal});
+   if(!response.ok)throw Error();
+   const d=await response.json();
+   if(!active)return;
+   $("stage").textContent=d.stage;
+   $("elapsed").textContent="Etapa actual · "+d.seconds+" s   /   Total · "+Math.floor((Date.now()-start)/1000)+" s";
+   $("notice").textContent=d.seconds>=90?"El asistente sigue conectado. Si una descarga supera los 10 minutos, podrás reintentar en esta misma pantalla.":"Dejá abiertas esta página y la Terminal. El siguiente paso se abre solo.";
+  }catch{if(active)$("notice").textContent="Sin respuesta del asistente local. Revisá si la Terminal sigue abierta."}
+  finally{clearTimeout(timeout);if(active)timer=setTimeout(tick,1000)}
+ }
+ timer=setTimeout(tick,200);
+ return ()=>{
+  active=false;clearTimeout(timer);panel.hidden=true;
+  $("setup").hidden=false;
+  if(install && $("msg").className==="error"){
+   $("install").textContent="Reintentar →";
+   $("all").hidden=true;
+   document.querySelectorAll("#freshSetup input").forEach(e=>e.disabled=true);
+  }
+ }
+}
+async function action(data,message,success){
+ const stop=["install","update","restore"].includes(data.op)?monitorInstall(data.op==="install"):null;
+ statusText(message,"busy");let controls=[...document.querySelectorAll("input,select,button")].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
+ try{
+ const r=await fetch("/action",{method:"POST",headers:{"Content-Type":"application/json","X-Setup":token},body:JSON.stringify(data)});
+ if(!r.ok)throw Error();
+ const d=await r.json();if(d.error){if(data.op==="connect")$("again").hidden=false;statusText(d.error,"error");return}
+ statusText("");success(d);
+ }catch{statusText("No se pudo contactar al asistente local. Volvé a abrirlo desde tu computadora.","error")}
+ finally{controls.forEach(x=>x.disabled=false);if(stop)stop();if(connected.length&&$("file"))$("file").disabled=true}
+}
+show(0);
+$("all").onclick=()=>{
+ document.querySelectorAll("#freshSetup input").forEach(e=>e.checked=true);
+ return $("install").onclick();
+};
+if(!token){$("all").disabled=true;$("install").disabled=true;statusText("Volvé a iniciar el asistente para abrir una sesión privada.","error")}
+$("install").onclick=()=>{
+ services=[...document.querySelectorAll('#freshSetup input:checked')].map(x=>x.value);
+ if(!services.length)return statusText("Seleccioná al menos un servicio.","error");
+ return action({op:"install",services},"Al terminar, vas a poder conectar tu cuenta de Google.",googleStep)
+};
+function googleStep(){
+ $("apis").replaceChildren();
+ for(const [name,id] of services.flatMap(s=>apis[s])){
+ const link=document.createElement("a");
+ link.href="https://console.cloud.google.com/apis/library/"+id+".googleapis.com";
+ link.target="_blank";link.rel="noreferrer";link.textContent=name+" ↗";$("apis").append(link)
+ }
+ $("adsnote").hidden=!services.includes("ads");
+ show(1);$("connect").textContent="Conectar "+names[services[0]]+" →";
+}
+function maintenance(options,preferred){
+ const box=$("maintenance"),select=$("target");
+ if(!options?.length){box.hidden=true;return}
+ box.hidden=false;$("freshSetup").hidden=true;
+ select.replaceChildren(...options.map((o,i)=>new Option(o.name+" · "+(o.version||"pendiente"),i)));
+ select.selectedIndex=Math.max(0,options.findIndex(o=>o.name===preferred));
+ function refresh(){
+  const o=options[select.selectedIndex];
+  $("details").textContent=o.interrupted||!o.version?"Actualización incompleta. Restaurá el respaldo antes de continuar.":"Se instalará el paquete de esta descarga. "+(o.backup?"Hay un respaldo de la versión "+o.backup+".":"");
+  $("restore").hidden=!o.backup;
+  $("update").hidden=$("repair").hidden=o.interrupted||!o.version;
+  $("stopped").checked=false;$("updatedModule").textContent="";
+ }
+ select.onchange=refresh;refresh();
+ function run(op){
+  if(!$("stopped").checked)return statusText("Primero cerrá los clientes y marcá la casilla.","error");
+  const o=options[select.selectedIndex];
+  return action({op,id:o.id,confirm:true},"Preparando el entorno…",d=>{
+   maintenance(d.options,o.name);$("updatedModule").textContent=d.message
+  });
+ }
+ $("update").onclick=$("repair").onclick=()=>run("update");
+ $("restore").onclick=()=>run("restore");
+ function choose(add){
+  box.hidden=true;$("pending").hidden=true;$("freshSetup").hidden=false;
+  const ads=options[select.selectedIndex].kind==="ads";
+  document.querySelectorAll("#freshSetup input").forEach(e=>e.checked=add?(ads?e.value!=="ads":e.value==="ads"):e.value==="ads");
+  if(add){
+   $("all").hidden=true;
+   document.querySelector("#freshSetup h1").textContent="Elegí solo los servicios que faltan";
+   document.querySelector("#freshSetup p").textContent="Se agregarán en un perfil independiente. Podés usar tu cliente OAuth de escritorio existente. Tu perfil actual queda intacto.";
+  }
+ }
+ $("add").onclick=()=>choose(true);$("another").onclick=()=>choose(false);
+}
+if(token)action({op:"pending"},"Buscando instalaciones pendientes…",d=>{
+ maintenance(d.options);
+ if(!d.name)return;
+ $("pending").hidden=false;$("freshSetup").hidden=true;
+ $("found").textContent="Retomá "+d.name+" sin volver a descargar los paquetes. Todavía falta autorizar tu cuenta.";
+ $("fresh").onclick=()=>{$("maintenance").hidden=true;$("pending").hidden=true;$("freshSetup").hidden=false};
+ $("resume").onclick=()=>{
+  services=["ads","gtm","ga4"];
+  return action({op:"resume",name:d.name},"Recuperando el perfil…",googleStep)
+ };
+});
+$("connect").onclick=async()=>{
+ if(!clientRaw||reading)return statusText("Comprobá primero los datos del cliente.","error");
+ const provider=services[connected.length];
+ return action({op:"connect",provider,client:clientRaw},"Esperando la autorización de "+names[provider]+" en el navegador…",d=>{
+ $("again").hidden=true;$("sources").hidden=true;$("help").hidden=true;connected.push(provider);accounts=d.accounts;
+ $("done").textContent=connected.map(k=>names[k]+" ✓").join(" · ");
+ if(connected.length<services.length){$("connect").textContent="Conectar "+names[services[connected.length]]+" →";return}
+ clientRaw="";clearInputs();
+ $("ads").hidden=!services.includes("ads");$("measurement").hidden=services.length===1&&services[0]==="ads";
+ $("customer").add(new Option("Elegí un ID de cuenta…",""));accounts.forEach(a=>$("customer").add(new Option(a,a)));show(2)
+ })
+};
+$("editor").onchange=()=>{$("warning").hidden=!$("editor").checked;$("confirm").checked=false};
+$("finish").onclick=()=>{
+ const customer=$("customer").value,editor=$("editor").checked;
+ if(services.includes("ads")&&!customer)return statusText("Elegí una cuenta.","error");
+ if(editor&&!$("confirm").checked)return statusText("Confirmá el alcance de edición.","error");
+ return action({op:"finish",customer,manager:$("manager").checked,mode:editor?"editor":"readonly",confirm:$("confirm").checked},"Verificando los servidores MCP…",d=>{
+ $("result").textContent=Object.entries(d.counts).map(([k,v])=>k+" · "+v+" herramientas").join("   /   ");
+ $("config").textContent=JSON.stringify(d.config,null,2);
+ $("tunnel").textContent=d.tunnels.join("\n\n");$("claudebox").hidden=!d.claude;
+ $("home").textContent="Guardado en "+d.home+" · mcp.json";
+ $("prompt").textContent=services.includes("ads")?"Mostrame el resumen de mi cuenta de Google Ads. Solo lectura.":services.includes("gtm")?"Listá mis cuentas de GTM en modo lectura.":"Mostrame los eventos en tiempo real de mi propiedad de GA4. Preguntame el ID antes de consultar.";
+ show(3)
+ })
+};
+$("claude").onclick=()=>action({op:"claude",confirm:true},"Agregando conexiones…",d=>{$("claude").hidden=true;statusText("Listo. Volvé a abrir Claude."+(d.backup?" Respaldo en "+d.backup:""))});
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("config").textContent);statusText("Configuración copiada.")}catch{statusText("Seleccioná y copiá el texto de configuración.")}};
+$("quit").onclick=()=>action({op:"close"},"Cerrando…",()=>{clientRaw="";clearInputs();document.body.textContent="Asistente cerrado. Podés cerrar esta pestaña."});
+</script></body></html>

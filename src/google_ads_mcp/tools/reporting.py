@@ -21,6 +21,25 @@ def register(mcp, ctx: AppContext) -> None:
         return {"row_count": len(rows), "rows": rows}
 
     @mcp.tool()
+    def get_campaign_history(customer_id: str, start_date: str, end_date: str, granularity: str = "auto") -> dict:
+        """Inclusive ISO dates in the customer's timezone. Older than 37 months requires full months.
+
+        Auto chooses monthly rows for the entire interval when any day exceeds the daily window.
+        Use day or month to require an exact resolution. Costs are in micros.
+        """
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        from ..history import history_query
+
+        account = ctx.client.search(customer_id, "SELECT customer.time_zone FROM customer LIMIT 1")
+        zone = account[0]["customer"]["time_zone"]
+        resolution, query = history_query(start_date, end_date, granularity, datetime.now(ZoneInfo(zone)).date())
+        rows = ctx.client.search(customer_id, query)
+        return {"resolution": resolution, "start":start_date,"end":end_date,"time_zone":zone,
+                "rows":rows,"row_count":len(rows)}
+
+    @mcp.tool()
     def get_campaign_performance(
         customer_id: str,
         date_range: str = "LAST_7_DAYS",
