@@ -1,5 +1,7 @@
 # Conectar Google desde tu computadora
 
+**v0.20.0 en pruebas** · Para editar, creá un perfil nuevo. [Activar la aprobación local](EDITORS.md). La actualización de paquetes conserva el lanzador anterior.
+
 Asistente experimental del PR #23. Usá un perfil de prueba mientras se valida el consentimiento real. Cada persona o equipo usa su propio proyecto de Google Cloud, con sus permisos y cuotas. El asistente funciona en tu computadora sin servidores, cuentas ni credenciales del mantenedor. Los datos que consultes desde un cliente de IA pueden llegar al proveedor de ese cliente. Podés conectar solo Analytics, solo Tag Manager, solo Ads o combinarlos. El sitio puede estar en cualquier hosting.
 
 ## 1. Abrí el asistente

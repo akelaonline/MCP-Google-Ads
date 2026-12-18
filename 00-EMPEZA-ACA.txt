@@ -10,7 +10,10 @@ Linux     Desde esta carpeta, ejecutá python3 -I scripts/community_wizard.py
 Si macOS no puede verificar el archivo, leé la sección de Mac en docs/ASISTENTE.md
 antes de decidir si querés abrirlo. No desactives las protecciones del equipo.
 
-Si ya usabas el MCP, elegí el módulo detectado. Cerrá los clientes y los túneles
+Para probar los editores, elegí “Crear perfil con aprobación local” si ya lo usabas.
+En Acceso activá solo lo que quieras editar. Leé docs/EDITORS.md.
+
+Para actualizar sin cambiar el perfil, elegí el módulo detectado. Cerrá los clientes y los túneles
 que lo usan y pulsá “Actualizar mi instalación”. Podés restaurar el respaldo.
 Para sumar otro servicio por separado, pulsá “Agregar servicios”.
 

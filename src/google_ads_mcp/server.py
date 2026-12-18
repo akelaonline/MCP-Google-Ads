@@ -24,8 +24,8 @@ Google Ads MCP — Google Ads account management and reporting.
 Safety model: every normal write tool does NOT touch the account immediately. It
 returns a preview and a pending_action_id. Call confirm_pending_action(action_id)
 to execute it, or cancel_pending_action(action_id) to discard it. Always show
-the user the preview before confirming unless they've explicitly asked you to
-proceed without asking each time.
+the user the preview before confirming. In supervised profiles, confirmation opens
+a separate one-use approval on the operator's computer. Never approve on their behalf.
 
 A deployment may run with GOOGLE_ADS_MCP_READ_ONLY=true. In that mode reads,
 reports, GAQL, pending inspection and cancellation remain available, while new

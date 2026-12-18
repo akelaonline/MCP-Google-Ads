@@ -8,9 +8,9 @@
 
 > Compare the last 7 complete days with the previous 7. Show me the three campaigns with the biggest increase in cost per conversion. Include spend, conversions and currency. Make no changes.
 
-**[Download the preview installer (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/2fd72560fe3899d80b9507f5d53cee1528ea88dc.zip)** · [Step-by-step guide](docs/START.md) · [Manual Ads setup](MANUAL.en.md)
+**[Download the preview installer (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/heads/feature/supervised-editors-020.zip)** · [Step-by-step guide](docs/START.md) · [Manual Ads setup](MANUAL.en.md)
 
-The ZIP includes Google Ads, Tag Manager and Analytics 4. It is a [preview from PR #23](https://github.com/akelaonline/MCP-Google-Ads/pull/23). Use the link above for the wizard. **Code → Download ZIP** on the default branch gives you the manual setup.
+The ZIP includes Google Ads, Tag Manager and Analytics 4. This is the **v0.20.0 preview**. [Enable local approval](docs/EDITORS.md#english). Use the link above for the wizard. **Code → Download ZIP** on the default branch gives you the manual setup.
 
 ## First connection
 
@@ -27,8 +27,8 @@ The ZIP includes Google Ads, Tag Manager and Analytics 4. It is a [preview from 
 | Service | Example | Wizard access |
 | --- | --- | --- |
 | Google Ads | Compare campaigns, find spend without conversions and propose budget changes | Read-only by default. Optional editing with confirmation |
-| Tag Manager | Check which trigger fires a tag and where it sends data | Read-only |
-| Analytics 4 | Identify the web stream and check recent events | Read-only |
+| Tag Manager | Check which trigger fires a tag and where it sends data | Optional draft edits and separate publishing permission |
+| Analytics 4 | Identify the web stream and check recent events | Optional renaming and key event changes |
 
 The MCP server runs on your computer. Your AI client requests data from the server, which calls Google APIs with your permissions. Authorizations stay on your computer. Your AI provider may receive query results. **Keep keys, tokens and credential files out of chats and issues.**
 

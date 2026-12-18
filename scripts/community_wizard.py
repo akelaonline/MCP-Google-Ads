@@ -22,6 +22,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 ROOT = HERE.parents[1]
 SCOPES = {"ads": "adwords", "gtm": "tagmanager.readonly", "ga4": "analytics.readonly"}
+EDIT_SCOPES = {
+    "gtm_edit": ["tagmanager.edit.containers"],
+    "gtm_publish": ["tagmanager.publish"],
+    "ga4_edit": ["analytics.edit"],
+}
 TOKEN = "https://oauth2.googleapis.com/token"
 AUTH = "https://accounts.google.com/o/oauth2/auth"
 
@@ -126,9 +131,10 @@ def authorize(home, provider, raw):
 
     client = desktop(raw)
     cfg = {"installed": dict(client, auth_uri=AUTH, redirect_uris=["http://localhost"])}
-    scope = "https://www.googleapis.com/auth/" + SCOPES[provider]
+    suffixes = EDIT_SCOPES.get(provider) or [SCOPES[provider]]
+    scopes = ["https://www.googleapis.com/auth/" + name for name in suffixes]
     flow = InstalledAppFlow.from_client_config(
-        cfg, scopes=[scope], autogenerate_code_verifier=True
+        cfg, scopes=scopes, autogenerate_code_verifier=True
     )
     creds = flow.run_local_server(
         host="127.0.0.1",
@@ -141,13 +147,13 @@ def authorize(home, provider, raw):
     )
     if not creds.refresh_token or set(
         getattr(creds, "granted_scopes", None) or creds.scopes or []
-    ) != {scope}:
+    ) != set(scopes):
         raise SetupError(
             "Google no devolvió la autorización esperada. Revisá los permisos."
         )
     write(
         grant(home, provider),
-        dict(client, refresh_token=creds.refresh_token, scopes=[scope]),
+        dict(client, refresh_token=creds.refresh_token, scopes=scopes),
     )
 
 
@@ -236,6 +242,122 @@ def ads_env(home, profile):
     return {"GOOGLE_ADS_" + k: v for k, v in values.items()}
 
 
+# Kept in launch.py so the desktop decision is independent of either MCP client.
+def desktop_decision(message):
+    """Only an affirmative OS dialog can approve. Never accept input over stdio."""
+    options = {"timeout": 75, "capture_output": True}
+    if sys.platform == "darwin":
+        script = """on run argv
+set choice to display dialog (item 1 of argv) with title "Google MCP · Revisá el cambio" buttons {"Rechazar", "Aprobar este cambio"} default button 1 cancel button 1 giving up after 70
+if gave up of choice then return "no"
+if button returned of choice is "Aprobar este cambio" then return "yes"
+return "no"
+end run"""
+        result = subprocess.run(
+            ["/usr/bin/osascript", "-e", script, message],
+            stdin=subprocess.DEVNULL,
+            check=False,
+            **options,
+        )
+        return result.returncode == 0 and result.stdout.strip() == b"yes"
+    if os.name == "nt":
+        shell = (
+            Path(os.environ["SystemRoot"])
+            / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        )
+        script = """$s = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))
+$r = (New-Object -ComObject WScript.Shell).Popup($s,70,'Google MCP',292)
+if ($r -eq 6) { Write-Output 'yes' }"""
+        result = subprocess.run(
+            [str(shell), "-NoProfile", "-NonInteractive", "-Command", script],
+            input=base64.b64encode(message.encode()) + b"\n",
+            check=False,
+            **options,
+        )
+        return result.returncode == 0 and result.stdout.strip() == b"yes"
+    result = subprocess.run(
+        [
+            "/usr/bin/zenity",
+            "--question",
+            "--no-markup",
+            "--default-cancel",
+            "--timeout=70",
+            "--title=Google MCP",
+            "--ok-label=Aprobar este cambio",
+            "--cancel-label=Rechazar",
+            "--text",
+            message,
+        ],
+        stdin=subprocess.DEVNULL,
+        check=False,
+        **options,
+    )
+    return result.returncode == 0
+
+
+def local_approval(service, operation, target, details, action_id=None):
+    """One local decision per action. Store a digest, never the payload."""
+    import sqlite3
+    from contextlib import closing
+
+    record = json.dumps(
+        [service, operation, target, details],
+        sort_keys=True,
+        ensure_ascii=True,
+        allow_nan=False,
+        default=str,
+    )
+    digest = hashlib.sha256(record.encode()).hexdigest()
+    key = action_id or secrets.token_hex(16)
+    message = (
+        "¿Aplicar este cambio en Google?\n"
+        + service
+        + " · "
+        + operation
+        + "\n"
+        + target
+        + "\n"
+        + json.dumps(details, ensure_ascii=True, sort_keys=True, default=str)
+        + "\nID "
+        + key
+    )
+    if len(message) > 900:
+        raise PermissionError(
+            "Cambio demasiado extenso para revisar. Dividilo en acciones más pequeñas."
+        )
+    started = time.monotonic()
+    with closing(sqlite3.connect(HERE.parent / "decisions.sqlite")) as db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS decisions (id TEXT PRIMARY KEY, digest TEXT, service TEXT, decided INTEGER, accepted INTEGER)"
+        )
+        if db.execute(
+            "SELECT 1 FROM decisions WHERE id=? AND accepted=1", (key,)
+        ).fetchone():
+            raise PermissionError(
+                "Acción ya autorizada. Revisá el resultado antes de proponer otra."
+            )
+        try:
+            approved = (
+                desktop_decision(message) is True and time.monotonic() - started < 75
+            )
+        except (OSError, subprocess.SubprocessError):
+            approved = False
+        with db:
+            cursor = db.execute(
+                "INSERT OR IGNORE INTO decisions VALUES(?,?,?,?,?)",
+                (
+                    key if approved else secrets.token_hex(16),
+                    digest,
+                    service,
+                    int(time.time()),
+                    int(approved),
+                ),
+            )
+        if not approved or cursor.rowcount != 1:
+            raise PermissionError("Sin aprobación local. No se ejecutó este cambio.")
+    return True
+
+
 def launch(home, kind):
     sys.argv = sys.argv[:1]
     profile = json.loads((home / "profile.json").read_text())
@@ -243,9 +365,22 @@ def launch(home, kind):
         raise ValueError("Unknown profile")
     if kind == "ads":
         os.environ.update(ads_env(home, profile))
+        if profile["editor"] is True:
+            from google_ads_mcp import safety
+
+            if getattr(safety, "SUPERVISED_EDITION", None) != 1:
+                raise SetupError("Actualizá Ads antes de habilitar la edición.")
+            os.environ["GOOGLE_ADS_MCP_DESKTOP_APPROVAL"] = "1"
+            safety.desktop_gate = local_approval
         from google_ads_mcp.server import main
     else:
-        from mkt_measurement_ops.server import main
+        from mkt_measurement_ops import server
+
+        if profile.get("editors"):
+            from mkt_measurement_ops.supervised import enable
+
+            enable(server, home, profile["editors"], local_approval)
+        main = server.main
     main()
 
 
@@ -261,6 +396,18 @@ async def probe(kind):
     expected = "get_account_summary" if kind == "ads" else "gtm_get_web_snippet"
     if expected not in {t.name for t in tools}:
         raise RuntimeError
+    if kind == "measurement":
+        names = {t.name for t in tools}
+        editors = json.loads((HERE.parent / "profile.json").read_text()).get(
+            "editors", []
+        )
+        for flag, tool in (
+            ("gtm_edit", "gtm_edit_workspace"),
+            ("gtm_publish", "gtm_publish_version"),
+            ("ga4_edit", "ga4_edit"),
+        ):
+            if (flag in editors) != (tool in names):
+                raise RuntimeError("Editor mismatch")
     return len(tools)
 
 
@@ -291,7 +438,7 @@ def child(task, provider):
         launch(home, provider)
         return
     try:
-        if task == "connect":
+        if task in ("connect", "edit"):
             raw = sys.stdin.buffer.read().decode("utf-8")
             path = grant(home, provider)
             if path.exists():
@@ -302,7 +449,7 @@ def child(task, provider):
                     )
             else:
                 authorize(home, provider, raw)
-            print(json.dumps(check_access(home, provider)))
+            print(json.dumps(True if task == "edit" else check_access(home, provider)))
         elif task == "demo":
             from mkt_measurement_ops.demo import run
 
@@ -432,8 +579,10 @@ def commands(home, profile):
     return {
         "mcpServers": {
             (
-                "community-ads-editor"
+                "community-ads-supervised"
                 if kind == "ads" and profile["editor"]
+                else "community-measurement-editor"
+                if kind == "measurement" and profile.get("editors")
                 else "community-" + kind
             ): {
                 "command": str(python_for(home, kind)),
@@ -500,12 +649,7 @@ def pending_profile():
     """Find the most recent private, unconfigured pair of local environments."""
     if os.name != "posix":
         return None
-    accepted = {
-        "4dd61b52095e13dd9435f4652869e331b4ace6123f7b8bafbe76a181a8688a53",
-        hashlib.sha256(HERE.read_bytes()).hexdigest(),
-        "44bc9fa1d9a4e2ad5fd94451a0249ff0b6374381b45a654d015003f313f98832",
-        "c7db1ce988b6e04f441aaceb6e4d78d326e2cf93bd105f18adb576a12c3b3308",
-    }
+    accepted = {hashlib.sha256(HERE.read_bytes()).hexdigest()}
     matches = []
     for home in Path.home().glob("google-mcp-*"):
         try:
@@ -608,7 +752,9 @@ def client_locations():
                 "google-ads-editor",
                 "community-ads",
                 "community-ads-editor",
+                "community-ads-supervised",
                 "community-measurement",
+                "community-measurement-editor",
             ):
                 continue
             exe = Path(item.get("command", ""))
@@ -627,7 +773,10 @@ def client_locations():
                 ".venv-mops",
             ) or exe != python_for(path.parent, path.name):
                 continue
-            yield path, "measurement" if name == "community-measurement" else "ads"
+            yield (
+                path,
+                "measurement" if name.startswith("community-measurement") else "ads",
+            )
     except (AttributeError, OSError, ValueError, TypeError):
         return
 
@@ -852,6 +1001,7 @@ class Wizard:
         self.targets = {}
         self.home = None
         self.connected = {}
+        self.editors = set()
         self.profile = None
         self.verified = False
         self.selected = None
@@ -948,7 +1098,33 @@ class Wizard:
             if provider not in self.connected:
                 self.connected[provider] = worker(self.home, "connect", provider, raw)
             return {"accounts": self.connected.get("ads", [])}
+        if op == "enable_edit":
+            provider = request.get("provider")
+            if (
+                provider not in EDIT_SCOPES
+                or self.profile
+                or request.get("confirm") is not True
+                or provider.split("_")[0] not in self.connected
+                or (provider == "gtm_publish" and "gtm_edit" not in self.editors)
+            ):
+                raise SetupError(
+                    "Primero conectá el servicio y elegí qué querés editar."
+                )
+            if provider not in self.editors:
+                if worker(self.home, "edit", provider, request["client"]) is not True:
+                    raise SetupError("Google no autorizó la edición.")
+                self.editors.add(provider)
+            return {}
         if op == "finish":
+            editors = request.get("editors", [])
+            if (
+                not isinstance(editors, list)
+                or any(x not in self.editors for x in editors)
+                or len(editors) != len(set(editors))
+                or ("gtm_publish" in editors and "gtm_edit" not in editors)
+            ):
+                raise SetupError("Falta autorización de edición.")
+
             if set(self.connected) != set(self.selected):
                 raise SetupError("Completá las conexiones.")
             customer = request.get("customer", "")
@@ -965,6 +1141,7 @@ class Wizard:
                 "customer": customer,
                 "manager": manager,
                 "editor": editor,
+                "editors": editors,
                 "servers": self.kinds(),
             }
             if self.profile is not None and profile != self.profile:

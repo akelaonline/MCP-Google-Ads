@@ -8,9 +8,9 @@
 
 > Compará los últimos 7 días completos con los 7 anteriores. Mostrame las tres campañas donde más subió el costo por conversión. Incluí gasto, conversiones y moneda. No cambies nada.
 
-**[Descargar el asistente de prueba (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/2fd72560fe3899d80b9507f5d53cee1528ea88dc.zip)** · [Guía paso a paso](docs/INICIO.md) · [Instalación manual de Ads](MANUAL.md)
+**[Descargar el asistente de prueba (.zip)](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/heads/feature/supervised-editors-020.zip)** · [Guía paso a paso](docs/INICIO.md) · [Instalación manual de Ads](MANUAL.md)
 
-El ZIP incluye Google Ads, Tag Manager y Analytics 4. Es una [versión de prueba del PR #23](https://github.com/akelaonline/MCP-Google-Ads/pull/23). Para usar el asistente, descargá el ZIP de arriba. **Code → Download ZIP** de la rama principal contiene la instalación manual.
+El ZIP incluye Google Ads, Tag Manager y Analytics 4. Es la **v0.20.0 en pruebas**. [Cómo habilitar la aprobación local](docs/EDITORS.md). Para usar el asistente, descargá el ZIP de arriba. **Code → Download ZIP** de la rama principal contiene la instalación manual.
 
 ## Primera conexión
 
@@ -27,8 +27,8 @@ El ZIP incluye Google Ads, Tag Manager y Analytics 4. Es una [versión de prueba
 | Servicio | Ejemplo | Acceso en el asistente |
 | --- | --- | --- |
 | Google Ads | Comparar campañas, buscar gasto sin conversiones y proponer cambios de presupuesto | Lectura inicial. Edición opcional con confirmación |
-| Tag Manager | Revisar qué activador dispara una etiqueta y a dónde envía datos | Solo lectura |
-| Analytics 4 | Identificar el flujo web y consultar eventos recientes | Solo lectura |
+| Tag Manager | Revisar qué activador dispara una etiqueta y a dónde envía datos | Opcional · editar borradores y autorizar publicación por separado |
+| Analytics 4 | Identificar el flujo web y consultar eventos recientes | Opcional · cambiar nombres y gestionar eventos clave |
 
 El MCP es un programa que corre en tu computadora. El cliente de IA le pide datos y el programa consulta las API de Google con tus permisos. Tus autorizaciones se guardan localmente. El proveedor de IA puede recibir los resultados de las consultas. **Nunca pegues claves, tokens ni archivos de credenciales en un chat o en un issue.**
 
