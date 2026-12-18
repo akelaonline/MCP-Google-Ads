@@ -115,3 +115,39 @@ def test_unknown_action_id_raises():
     safety, _ = make_safety(auto_approve=False)
     with pytest.raises(GoogleAdsMcpError):
         safety.confirm("does-not-exist")
+
+
+@pytest.mark.parametrize("auto", [True, False])
+def test_local_gate_required(monkeypatch, auto):
+    from google_ads_mcp import safety
+
+    monkeypatch.setenv("GOOGLE_ADS_MCP_DESKTOP_APPROVAL", "1")
+    layer, _ = make_safety(auto_approve=auto)
+    calls = []
+
+    def run():
+        proposal = layer.propose(
+            tool_name="fake_tool",
+            customer_id="123",
+            description="change",
+            payload={"budget": 30},
+            execute=lambda: calls.append("write"),
+        )
+        if not auto:
+            layer.confirm(proposal["pending_action_id"])
+
+    with pytest.raises(GoogleAdsMcpError):
+        run()
+
+    def deny(*args):
+        raise PermissionError
+
+    monkeypatch.setattr(safety, "desktop_gate", deny)
+    with pytest.raises(PermissionError):
+        run()
+    assert not calls
+    monkeypatch.setattr(
+        safety, "desktop_gate", lambda *args: calls.append(args[3]["change"]) or True
+    )
+    run()
+    assert calls == [{"budget": 30}, "write"]

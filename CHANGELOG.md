@@ -4,6 +4,10 @@ Google Ads MCP follows Semantic Versioning. Detailed release notes for productio
 
 ## Unreleased
 
+### 0.20.0 preview
+- New Community profiles can opt into local approval for Ads, GTM workspace changes and GA4 Admin edits. Publishing an existing GTM version requires a separate grant and confirmation. See [supported changes](docs/EDITORS.md).
+- Existing profiles retain their launchers and permissions. Do not use an older editor for supervised operations.
+
 ### Added
 - Guided community installer, offline GTM rehearsal, local scheduled alert runner, calendar-aware campaign history and confirmation-only Data Manager web conversions (validation by default).
 - Optional isolated Measurement Ops provider with guarded workspace edits, local version approvals and rollback. Local Ads and measurement monitors support opt-in scheduling. See [setup](docs/MEASUREMENT_STATUS.md).

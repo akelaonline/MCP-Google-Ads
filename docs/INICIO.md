@@ -1,12 +1,14 @@
 [← Google Ads MCP](../README.md) · [English](START.md)
 
+**v0.20.0 en pruebas** · Para editar, creá un perfil nuevo. [Activar la aprobación local](EDITORS.md). La actualización de paquetes conserva el lanzador anterior.
+
 # De la descarga a tu primera consulta
 
 Para revisar campañas, elegí **Google Ads**. Para investigar si se está midiendo un clic, elegí **Tag Manager y Analytics 4**. Podés instalar los tres juntos. El sitio puede estar en cualquier hosting.
 
 ## 1. Abrí el asistente
 
-[Descargá el ZIP de prueba](https://github.com/akelaonline/MCP-Google-Ads/archive/2fd72560fe3899d80b9507f5d53cee1528ea88dc.zip) y extraé toda la carpeta. Necesitás [Python 3.11 o superior](https://www.python.org/downloads/) con venv y pip, Internet y unos 2 GB libres. Conservá la carpeta completa.
+[Descargá el ZIP de prueba](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/heads/feature/supervised-editors-020.zip) y extraé toda la carpeta. Necesitás [Python 3.11 o superior](https://www.python.org/downloads/) con venv y pip, Internet y unos 2 GB libres. Conservá la carpeta completa.
 
 | Equipo | Qué abrir |
 | --- | --- |

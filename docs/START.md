@@ -1,12 +1,14 @@
 [← Google Ads MCP](../README.en.md) · [Español](INICIO.md)
 
+**v0.20.0 preview** · Create a new profile to [enable local approval](EDITORS.md#english). Package updates keep the old launcher.
+
 # From download to your first query
 
 Choose **Google Ads** for campaigns. Choose **Tag Manager and Analytics 4** to investigate click tracking. You can install all three together. The wizard is in Spanish. The labels below match the interface.
 
 ## 1. Start the wizard
 
-[Download the preview ZIP](https://github.com/akelaonline/MCP-Google-Ads/archive/2fd72560fe3899d80b9507f5d53cee1528ea88dc.zip) and extract the entire folder. You need [Python 3.11 or later](https://www.python.org/downloads/) with venv and pip, internet access and about 2 GB of free disk space. Keep the folder intact.
+[Download the preview ZIP](https://github.com/akelaonline/MCP-Google-Ads/archive/refs/heads/feature/supervised-editors-020.zip) and extract the entire folder. You need [Python 3.11 or later](https://www.python.org/downloads/) with venv and pip, internet access and about 2 GB of free disk space. Keep the folder intact.
 
 | System | Start here |
 | --- | --- |

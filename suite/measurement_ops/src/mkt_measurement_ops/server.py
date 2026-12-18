@@ -33,6 +33,7 @@ mcp = FastMCP(
 )
 
 registry = LazySiteRegistry()
+community_editors = ()
 
 
 @lru_cache(maxsize=1)
@@ -75,6 +76,8 @@ def measurement_capabilities() -> dict:
     """Show active mutation capability gates without exposing credentials."""
     settings = MeasurementSettings.from_env()
     return {
+        "community_editors": list(community_editors),
+        "community_requires_desktop_approval": bool(community_editors),
         "gtm_read": True,
         "gtm_preview": settings.gtm_enable_preview,
         "gtm_write": settings.gtm_enable_writes,

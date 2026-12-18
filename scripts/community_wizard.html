@@ -45,7 +45,7 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <p id="elapsed"></p><p class="hint" id="notice"></p></div>
 <div id="setup"><div id="maintenance" hidden>
 <h1>Encontramos una instalación en este equipo</h1>
-<p>Elegí el módulo que querés actualizar o reparar. Se conserva su configuración y se guarda una copia del entorno anterior.</p>
+<p>Para editar con aprobación local, elegí «Crear perfil con aprobación local». Actualizar conserva los permisos y el lanzador anterior. Se conserva su configuración y se guarda una copia del entorno anterior.</p>
 <select id="target" aria-label="Instalación local"></select>
 <p id="details"></p>
 <label><input type="checkbox" id="stopped">Cerré Claude Desktop y detuve los servidores y túneles que usan este módulo.</label>
@@ -55,7 +55,7 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <button id="repair" class="secondary">Reparar instalación</button></details>
 <p id="updatedModule" role="status"></p>
 <button id="add" class="secondary">Agregar servicios</button>
-<button id="another" class="secondary">Instalar por primera vez</button>
+<button id="another" class="secondary">Crear perfil con aprobación local</button>
 </div>
 <div id="pending" class="hint" hidden><h2>Los tres servicios ya están instalados</h2>
 <p id="found"></p><button id="resume">Continuar con Google →</button>
@@ -64,8 +64,8 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <button id="all">Instalar Ads, Tag Manager y Analytics →</button>
 <h2>O elegí los servicios por separado</h2>
 <label><input type="checkbox" value="ads" checked><div><b>Google Ads</b><span>Consultá campañas de una cuenta o de un administrador MCC.</span></div></label>
-<label><input type="checkbox" value="gtm"><div><b>Google Tag Manager</b><span>Revisá contenedores, etiquetas y activadores en modo lectura.</span></div></label>
-<label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos en modo lectura.</span></div></label>
+<label><input type="checkbox" value="gtm"><div><b>Google Tag Manager</b><span>Revisá etiquetas y activadores. Podés habilitar la edición de borradores más adelante.</span></div></label>
+<label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos. La edición es opcional.</span></div></label>
 <details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. Si todavía no tenés el cliente de escritorio, te guiamos para crearlo con tu propio proyecto de Google Cloud. Reservá 2 GB para los entornos y archivos temporales.</p></details>
 <footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar selección →</button></footer></div></div>
 <p><a href="https://github.com/akelaonline/MCP-Google-Ads/releases" target="_blank" rel="noreferrer">Buscar actualizaciones en GitHub ↗</a></p></section>
@@ -142,7 +142,12 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <label><input id="editor" type="checkbox"><div><b>Habilitar edición supervisada de Ads</b><span>Desactivada por defecto. Cada cambio requiere confirmación. Las autoaprobaciones permanecen apagadas.</span></div></label>
 <label hidden id="warning"><input id="confirm" type="checkbox"><b>Entiendo que al confirmar un cambio puedo modificar campañas y gasto real.</b></label>
 </div>
-<p class="hint" id="measurement">GTM y GA4 solo permiten lectura de los servicios que autorizaste. La identidad de Google determina qué recursos quedan visibles. Para limitar el alcance, usá un usuario con acceso restringido.</p>
+<div id="measurement">
+<label id="gtmAccess"><input type="checkbox" id="gtm_edit"><div><b>Editar borradores de Tag Manager</b><span>Eventos, enlaces y constantes de medición.</span></div></label>
+<label id="publishAccess" hidden><input type="checkbox" id="gtm_publish"><div><b>Permitir publicar versiones existentes</b><span>Puede afectar al sitio en producción. Requiere otra autorización.</span></div></label>
+<label id="ga4Access"><input type="checkbox" id="ga4_edit"><div><b>Editar Analytics 4</b><span>Nombres de propiedades y flujos, eventos clave y su método de recuento.</span></div></label>
+<p class="hint">Si dejás las opciones apagadas, seguís en lectura. Usá la misma cuenta de Google en cada autorización. Podrás editar recursos a los que esa cuenta tenga acceso.</p></div>
+<p class="hint">Cada cambio necesita tu aprobación en esta computadora. Si cerrás el aviso o pasan 70 segundos, se cancela. En Linux se requiere Zenity.</p>
 <footer><small>Se inicia cada servidor para comprobar sus herramientas.</small><button id="finish">Verificar conexión →</button></footer>
 </section>
 <section hidden>
@@ -151,7 +156,7 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <details id="claudebox"><summary>Claude Desktop</summary>
 <p>Cerrá Claude completamente antes de agregar el perfil. Se conserva una copia del archivo anterior. Si ya existe un nombre igual, el asistente se detiene.</p>
 <button id="claude">Agregar a Claude y guardar respaldo</button></details>
-<details><summary>ChatGPT</summary><p>El túnel de OpenAI se configura aparte. Usá un túnel privado por servidor y el comando correspondiente como MCP_COMMAND. El asistente no pide la clave de OpenAI.</p><pre id="tunnel"></pre>
+<details><summary>ChatGPT</summary><p>Necesitás permiso de escritura MCP en tu espacio para editar. El túnel de OpenAI se configura aparte. Usá un túnel privado por servidor y el comando correspondiente como MCP_COMMAND. El asistente no pide la clave de OpenAI.</p><pre id="tunnel"></pre>
 <a href="https://developers.openai.com/api/docs/guides/secure-mcp-tunnels" target="_blank" rel="noreferrer">Guía de OpenAI</a></details>
 <details><summary>Configuración para clientes locales (stdio)</summary><p>Agregá las entradas a tu configuración existente. Los nombres de los campos pueden variar según el cliente.</p><pre id="config"></pre><button id="copy">Copiar configuración</button></details>
 <h2>Primera consulta</h2><p id="prompt"></p><small id="home"></small>
@@ -386,17 +391,27 @@ $("connect").onclick=async()=>{
  $("again").hidden=true;$("sources").hidden=true;$("help").hidden=true;connected.push(provider);accounts=d.accounts;
  $("done").textContent=connected.map(k=>names[k]+" ✓").join(" · ");
  if(connected.length<services.length){$("connect").textContent="Conectar "+names[services[connected.length]]+" →";return}
- clientRaw="";clearInputs();
+ clearInputs();
+ $("gtmAccess").hidden=!services.includes("gtm");
+ $("ga4Access").hidden=!services.includes("ga4");
  $("ads").hidden=!services.includes("ads");$("measurement").hidden=services.length===1&&services[0]==="ads";
  $("customer").add(new Option("Elegí un ID de cuenta…",""));accounts.forEach(a=>$("customer").add(new Option(a,a)));show(2)
  })
 };
 $("editor").onchange=()=>{$("warning").hidden=!$("editor").checked;$("confirm").checked=false};
-$("finish").onclick=()=>{
+$("gtm_edit").onchange=()=>{$("publishAccess").hidden=!$("gtm_edit").checked;$("gtm_publish").checked=false};
+$("finish").onclick=async()=>{
  const customer=$("customer").value,editor=$("editor").checked;
  if(services.includes("ads")&&!customer)return statusText("Elegí una cuenta.","error");
  if(editor&&!$("confirm").checked)return statusText("Confirmá el alcance de edición.","error");
- return action({op:"finish",customer,manager:$("manager").checked,mode:editor?"editor":"readonly",confirm:$("confirm").checked},"Verificando los servidores MCP…",d=>{
+ const editors=["gtm_edit","gtm_publish","ga4_edit"].filter(k=>$(k).checked);
+ for(const provider of editors){
+   let granted=false;
+   await action({op:"enable_edit",provider,client:clientRaw,confirm:true},"Autorizá en Google · "+$(provider).parentElement.querySelector("b").textContent,()=>{granted=true});
+   if(!granted)return;
+ }
+ return action({op:"finish",editors,customer,manager:$("manager").checked,mode:editor?"editor":"readonly",confirm:$("confirm").checked},"Verificando los servidores MCP…",d=>{
+ clientRaw="";
  $("result").textContent=Object.entries(d.counts).map(([k,v])=>k+" · "+v+" herramientas").join("   /   ");
  $("config").textContent=JSON.stringify(d.config,null,2);
  $("tunnel").textContent=d.tunnels.join("\n\n");$("claudebox").hidden=!d.claude;

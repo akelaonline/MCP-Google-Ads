@@ -10,6 +10,7 @@ backends continue to work in memory without becoming a breaking change.
 from __future__ import annotations
 
 import logging
+import os
 import time
 import uuid
 from collections.abc import Callable, Iterable
@@ -24,6 +25,8 @@ from .invocation import current_invocation, replay_action_id, replay_tool
 from .merchant_scope import MerchantScope, is_merchant_tool
 
 logger = logging.getLogger(__name__)
+desktop_gate: Callable[..., bool] | None = None
+SUPERVISED_EDITION = 1
 
 
 class RiskLevel(str, Enum):
@@ -212,6 +215,7 @@ class PendingAction:
     risk_level: RiskLevel = RiskLevel.STANDARD
     created_at: float = field(default_factory=time.time)
     attempts: int = 0
+    review_args: dict[str, Any] | None = None
 
 
 class SafetyLayer:
@@ -280,6 +284,8 @@ class SafetyLayer:
         normalized_customer_id = self._assert_target_allowed(tool_name, customer_id)
         risk_level = classify_risk(tool_name, payload)
 
+        invocation = current_invocation()
+        review_args = invocation[1] if invocation else None
         replay_id = replay_action_id()
         if replay_id:
             if not self._durable_store:
@@ -307,6 +313,7 @@ class SafetyLayer:
                 description,
                 payload,
                 execute,
+                review_args,
             )
             self._audit.delete_pending(replay_id)
             return {
@@ -327,6 +334,7 @@ class SafetyLayer:
                 description,
                 payload,
                 execute,
+                review_args,
             )
             return {
                 "status": "executed",
@@ -344,6 +352,7 @@ class SafetyLayer:
             description=description,
             payload=payload,
             execute=execute,
+            review_args=review_args,
             risk_level=risk_level,
         )
         self._pending[action_id] = action
@@ -407,6 +416,7 @@ class SafetyLayer:
                 action.description,
                 action.payload,
                 action.execute,
+                action.review_args,
             )
             self._pending.pop(action_id, None)
             if self._durable_store:
@@ -550,8 +560,20 @@ class SafetyLayer:
         description: str,
         payload: dict[str, Any],
         execute: Callable[[], Any],
+        review_args: dict[str, Any] | None = None,
     ) -> Any:
         try:
+            if os.getenv("GOOGLE_ADS_MCP_DESKTOP_APPROVAL") == "1":
+                if desktop_gate is None:
+                    raise GoogleAdsMcpError("Missing local approval handler")
+                details = {"description": description, "change": payload}
+                if review_args:
+                    details["arguments"] = {
+                        k: v for k, v in review_args.items()
+                        if k not in payload or v != payload[k]
+                    }
+                if desktop_gate("Google Ads", tool_name, customer_id, details, action_id) is not True:
+                    raise PermissionError("Local approval required")
             result = execute()
             safe_result = _safe_result(result)
             self._audit.record(

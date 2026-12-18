@@ -380,3 +380,54 @@ def test_no_downgrade(previous):
     with pytest.raises(w.SetupError, match="posterior"):
         a.act(operation(a))
     assert not (previous.parent / ".backup-venv").exists()
+
+
+def test_desktop_gate(tmp_path, monkeypatch):
+    monkeypatch.setattr(w, "HERE", tmp_path / "launch.py")
+    calls = []
+    monkeypatch.setattr(w, "desktop_decision", lambda msg: calls.append(msg))
+    args = ("Ads", "budget", "123", {"after": 5}, "id")
+    with pytest.raises(PermissionError):
+        w.local_approval(*args)
+    assert "after" in calls[0]
+    monkeypatch.setattr(w, "desktop_decision", lambda msg: True)
+    w.local_approval(*args)
+    with pytest.raises(PermissionError):
+        w.local_approval(*args)
+    with pytest.raises(PermissionError):
+        w.local_approval("GTM", "edit", "123", {"after": "x" * 1000})
+
+
+def test_edit_requires_separate_grants(wizard, monkeypatch):
+    connect(wizard, ["gtm", "ga4"])
+    monkeypatch.setattr(w, "worker", lambda *args: True)
+    with pytest.raises(w.SetupError):
+        wizard.act({"op": "finish", "editors": ["ga4_edit"]})
+
+    def enable(provider):
+        wizard.act(
+            {
+                "op": "enable_edit",
+                "provider": provider,
+                "confirm": True,
+                "client": "fake",
+            }
+        )
+
+    with pytest.raises(w.SetupError):
+        enable("gtm_publish")
+    for service in w.EDIT_SCOPES:
+        enable(service)
+    result = wizard.act({"op": "finish", "editors": list(w.EDIT_SCOPES)})
+    assert set(result["config"]["mcpServers"]) == {"community-measurement-editor"}
+
+
+def test_dialog_times_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(w, "HERE", tmp_path / "launch.py")
+
+    def timeout(msg):
+        raise w.subprocess.TimeoutExpired("dialog", 75)
+
+    monkeypatch.setattr(w, "desktop_decision", timeout)
+    with pytest.raises(PermissionError):
+        w.local_approval("Ads", "budget", "123", {"after": 5})
