@@ -256,3 +256,127 @@ def test_resume_guard(pending, name):
     assert w.pending_profile() is None
     with pytest.raises(w.SetupError):
         wizard.act({"op": "resume", "name": pending.name})
+
+
+@pytest.fixture
+def previous(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    folder = tmp_path / ".google_ads_mcp_lab"
+    venv = folder / "venv"
+    exe = w.python_for(folder, "venv")
+    exe.parent.mkdir(parents=True)
+    exe.touch()
+    (venv / "pyvenv.cfg").touch()
+    lib = "Lib" if w.os.name == "nt" else "lib/python3.12"
+    (venv / lib / "site-packages/google_ads_mcp-0.17.0.dist-info").mkdir(parents=True)
+    (venv / "sample").write_text("old")
+    for item in ("lab.env", "audit.db", "pending.key", "profile.json"):
+        (folder / item).write_text("unchanged")
+
+    def pip(home, exe, args, label):
+        if args[0] == "install":
+            (exe.parent.parent / "sample").write_text("new")
+
+    monkeypatch.setattr(w, "pip_step", pip)
+    monkeypatch.setattr(w, "validate_package", lambda *args: None)
+    return venv
+
+
+def operation(a, op="update"):
+    options = a.act({"op": "pending"})["options"]
+    assert len(options) == 1
+    return {"id": options[0]["id"], "confirm": True, "op": op}
+
+
+def test_update_restore(previous):
+    a = w.Wizard()
+    request = operation(a)
+    assert a.act(request)["options"][0]["backup"] == "0.17.0"
+    assert (previous / "sample").read_text() == "new"
+    with pytest.raises(w.SetupError):
+        a.act(request)
+    a.act(operation(a, "restore"))
+    assert (previous / "sample").read_text() == "old"
+    for name in ("lab.env", "audit.db", "pending.key", "profile.json"):
+        assert (previous.parent / name).read_text() == "unchanged"
+
+
+def test_update_requires_selection_and_stop(previous):
+    a = w.Wizard()
+    request = operation(a)
+    for item in ({"confirm": False}, {"id": "../other"}, {"op": "restore"}):
+        with pytest.raises(w.SetupError):
+            a.act(request | item)
+    assert (previous / "sample").read_text() == "old"
+
+
+def test_recover_interruption(previous):
+    a = w.Wizard()
+    h = previous.parent / ".backup-venv"
+    h.mkdir()
+    (h / "incomplete").touch()
+    previous.rename(h / "original")
+    with pytest.raises(w.SetupError):
+        a.act(operation(a))
+    a.act(operation(a, "restore"))
+    assert (previous / "sample").read_text() == "old"
+
+
+@pytest.mark.parametrize("step", ["validate_package", "pip_step"])
+def test_rollback_on_failure(previous, monkeypatch, step):
+    a = w.Wizard()
+
+    def error(*args):
+        raise RuntimeError("sensitive")
+
+    monkeypatch.setattr(w, step, error)
+    with pytest.raises(w.SetupError, match="Restauramos") as err:
+        a.act(operation(a))
+    assert "sensitive" not in str(err.value)
+    assert (previous / "sample").read_text() == "old"
+
+
+@pytest.mark.skipif(w.os.name != "posix", reason="POSIX")
+def test_reject_replaced_environment(previous):
+    a = w.Wizard()
+    request = operation(a)
+    other = previous.with_name("moved")
+    previous.rename(other)
+    previous.symlink_to(other)
+    with pytest.raises(w.SetupError):
+        a.act(request)
+    assert not list(w.inventory())
+
+
+def test_existing_claude_path(previous, monkeypatch, tmp_path):
+    project = tmp_path / "custom"
+    previous.parent.rename(project)
+    config = tmp_path / "claude.json"
+    config.write_text(
+        json.dumps(
+            {
+                "mcpServers": {
+                    "google-ads": {
+                        "command": str(w.python_for(project, "venv")),
+                        "env": {"PRIVATE": "omit-this"},
+                    }
+                }
+            }
+        )
+    )
+    monkeypatch.setattr(w, "claude_path", lambda: config)
+    a = w.Wizard()
+    before = config.read_bytes()
+    answer = a.act(operation(a))
+    assert config.read_bytes() == before
+    assert "omit-this" not in str(answer)
+    assert answer["options"][0]["name"] == str(Path("custom/venv"))
+
+
+def test_no_downgrade(previous):
+    metadata = next(previous.rglob("*.dist-info"))
+    metadata.rename(metadata.with_name("google_ads_mcp-999.0.0.dist-info"))
+    a = w.Wizard()
+    with pytest.raises(w.SetupError, match="posterior"):
+        a.act(operation(a))
+    assert not (previous.parent / ".backup-venv").exists()

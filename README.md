@@ -512,6 +512,8 @@ Historial completo: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Actualizar una instalación existente
 
+Para instalaciones locales compatibles, abrí el [asistente experimental](docs/ASISTENTE.md#si-ya-usabas-el-mcp) de la nueva descarga y elegí **Actualizar mi instalación**. Conservá tu carpeta original. Si trabajás en modo editable, seguí con el procedimiento manual.
+
 No reemplaces tu `.env`, audit DB ni encryption key.
 
 ```bash

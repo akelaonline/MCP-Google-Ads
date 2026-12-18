@@ -12,6 +12,26 @@ Descargá y descomprimí el código del candidato desde GitHub. Necesitás Pytho
 
 Se abre una página local en 127.0.0.1. Mantené abierta la terminal. Pulsá **Instalar Ads, Tag Manager y Analytics** para preparar los tres servicios juntos. Si preferís elegir, marcá los que necesites y pulsá **Instalar selección**. El asistente descarga los paquetes y verifica las dependencias. El acceso a Google se comprueba por separado.
 
+### Si ya usabas el MCP
+
+1. Abrí el asistente de la nueva descarga en el mismo equipo y con el mismo usuario. Seleccioná la carpeta del módulo que reconocés. Si aparecen Ads y Medición, actualizalos de a uno.
+2. Cerrá Claude Desktop y detené los túneles y procesos que usan ese entorno. Marcá la casilla y pulsá **Actualizar mi instalación**. Si usás una carpeta compartida con otros proyectos o un entorno de desarrollo editable, usá la [guía manual](UPDATE_AND_ROLLBACK_0.18.1.md).
+3. Cuando termine, reiniciá los clientes y pedí una consulta de lectura. Comprobá la cuenta, el alcance y el modo antes de aprobar cambios. Si falla, cerrá los clientes y elegí **Volver a la versión anterior**. Si se cortó la instalación, reabrí el asistente para recuperar el respaldo.
+
+El asistente instala el paquete del ZIP en el mismo entorno virtual, comprueba las dependencias, la versión y la importación del servidor. La instalación puede convertir un paquete editable en uno fijo. No cambia los lanzadores, repositorios, archivos de configuración, permisos, autorizaciones, claves ni bases de auditoría externos al entorno. No comprueba si los permisos de Google siguen vigentes. Los clientes que arrancan el código directamente desde otro checkout pueden seguir usando ese código. Conservá el checkout original.
+
+**Reparar instalación** repite la instalación y las comprobaciones del paquete detectado. Requiere que el Python del entorno funcione y que el paquete siga identificado. El respaldo local se guarda al lado del entorno en una carpeta privada con prefijo `.backup-`. Reservá espacio para otra copia completa. Solo se ofrece el último respaldo desde el asistente. Las copias archivadas quedan en el equipo y pueden contener datos privados. No las compartas.
+
+**Agregar servicios** abre una selección para otro perfil independiente. Elegí únicamente lo que te falta. Podés reutilizar tu cliente OAuth de escritorio y autorizar los servicios nuevos. Si ya existe una conexión de Claude con el mismo nombre, conservá la actual y revisá la configuración manual. El asistente no combina perfiles ni copia permisos entre equipos.
+
+**Buscar actualizaciones en GitHub** abre la lista de versiones publicadas. La instalación usa el paquete local que descargaste. El asistente no descarga ni ejecuta nuevas versiones automáticamente.
+
+### Si no aparece tu versión
+
+Se buscan perfiles Community configurados, entornos conocidos de laboratorio, RC019, Medición y las carpetas `venv` y `.venv` de `~/MCP-Google-Ads`. En Mac y Windows también se comprueban rutas de Python de conexiones Ads y Community conocidas de Claude Desktop dentro de tu carpeta personal. La detección usa rutas y metadatos locales. Si la carpeta fue movida, tiene permisos inseguros o falta el entorno, conservá la instalación y revisá la guía manual.
+
+En otro equipo, elegí una instalación nueva, usá el proyecto existente y autorizá localmente los servicios elegidos. Una cuenta de servicio y un cliente OAuth de escritorio son credenciales distintas. No subas archivos de credenciales a GitHub ni los pegues en el chat.
+
 ### Si el asistente se cerró después de instalar
 
 En macOS y Linux, si aparece **Los tres servicios ya están instalados**, revisá la carpeta indicada y pulsá **Continuar con Google**. Solo se ofrece la instalación compatible más reciente con ambos entornos listos y sin perfil de cuenta ni permisos guardados. Si no reconocés esa instalación, cerrá el asistente o elegí **Crear otro perfil**.

@@ -40,7 +40,21 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <p id="stage" role="status"></p>
 <progress aria-label="Instalando"></progress>
 <p id="elapsed"></p><p class="hint" id="notice"></p></div>
-<div id="setup"><div id="pending" class="hint" hidden><h2>Los tres servicios ya están instalados</h2>
+<div id="setup"><div id="maintenance" hidden>
+<h1>Encontramos una instalación en este equipo</h1>
+<p>Elegí el módulo que querés actualizar o reparar. Se conserva su configuración y se guarda una copia del entorno anterior.</p>
+<select id="target" aria-label="Instalación local"></select>
+<p id="details"></p>
+<label><input type="checkbox" id="stopped">Cerré Claude Desktop y detuve los servidores y túneles que usan este módulo.</label>
+<button id="update">Actualizar mi instalación</button>
+<button id="restore" class="secondary" hidden>Volver a la versión anterior</button>
+<details><summary>Reparar instalación</summary><p>Reinstalá el paquete de esta descarga y revisá sus dependencias. Conservá la carpeta del proyecto anterior si la usabas para arrancar el servidor.</p>
+<button id="repair" class="secondary">Reparar instalación</button></details>
+<p id="updatedModule" role="status"></p>
+<button id="add" class="secondary">Agregar servicios</button>
+<button id="another" class="secondary">Instalar por primera vez</button>
+</div>
+<div id="pending" class="hint" hidden><h2>Los tres servicios ya están instalados</h2>
 <p id="found"></p><button id="resume">Continuar con Google →</button>
 <button class="secondary" id="fresh">Crear otro perfil</button></div><div id="freshSetup"><h1>¿Qué querés conectar?</h1>
 <p>Creá un perfil independiente en esta computadora. Tus instalaciones actuales se conservan.</p>
@@ -51,7 +65,7 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <label><input type="checkbox" value="ga4"><div><b>Google Analytics 4</b><span>Consultá propiedades, flujos y eventos en modo lectura.</span></div></label>
 <details><summary>¿Qué voy a necesitar?</summary><p>Python 3.11 o posterior, conexión a Internet y un cliente OAuth de escritorio. Si todavía no tenés el cliente de escritorio, te guiamos para crearlo con tu propio proyecto de Google Cloud. Reservá 2 GB para los entornos y archivos temporales.</p></details>
 <footer><small>Descarga paquetes de Python. Puede tardar varios minutos.</small><button id="install">Instalar selección →</button></footer></div></div>
-</section>
+<p><a href="https://github.com/akelaonline/MCP-Google-Ads/releases" target="_blank" rel="noreferrer">Buscar actualizaciones en GitHub ↗</a></p></section>
 <section hidden>
 <h1>Conectá tu cuenta de Google</h1>
 <p>Tu proyecto, tus permisos y tus cuotas. Cada enlace abre Google en otra pestaña. Volvé acá después de cada paso.</p>
@@ -224,7 +238,7 @@ function show(n){
  document.querySelectorAll('nav span').forEach((e,i)=>e.classList.toggle('on',i<=n));window.scrollTo(0,0)
 }
 function statusText(text,cls=""){$("msg").className=cls;$("msg").textContent=text}
-function monitorInstall(){
+function monitorInstall(install){
  const panel=$("running"), start=Date.now();
  let active=true,timer;
  panel.hidden=false;
@@ -251,15 +265,15 @@ function monitorInstall(){
  return ()=>{
   active=false;clearTimeout(timer);panel.hidden=true;
   $("setup").hidden=false;
-  if($("msg").className==="error"){
+  if(install && $("msg").className==="error"){
    $("install").textContent="Reintentar →";
    $("all").hidden=true;
-   document.querySelectorAll("#setup input").forEach(e=>e.disabled=true);
+   document.querySelectorAll("#freshSetup input").forEach(e=>e.disabled=true);
   }
  }
 }
 async function action(data,message,success){
- const stop=data.op==="install"?monitorInstall():null;
+ const stop=["install","update","restore"].includes(data.op)?monitorInstall(data.op==="install"):null;
  statusText(message,"busy");let controls=[...document.querySelectorAll("input,select,button")].filter(x=>!x.disabled);controls.forEach(x=>x.disabled=true);
  try{
  const r=await fetch("/action",{method:"POST",headers:{"Content-Type":"application/json","X-Setup":token},body:JSON.stringify(data)});
@@ -271,12 +285,12 @@ async function action(data,message,success){
 }
 show(0);
 $("all").onclick=()=>{
- document.querySelectorAll("#setup input").forEach(e=>e.checked=true);
+ document.querySelectorAll("#freshSetup input").forEach(e=>e.checked=true);
  return $("install").onclick();
 };
 if(!token){$("all").disabled=true;$("install").disabled=true;statusText("Volvé a iniciar el asistente para abrir una sesión privada.","error")}
 $("install").onclick=()=>{
- services=[...document.querySelectorAll('section:first-of-type input:checked')].map(x=>x.value);
+ services=[...document.querySelectorAll('#freshSetup input:checked')].map(x=>x.value);
  if(!services.length)return statusText("Seleccioná al menos un servicio.","error");
  return action({op:"install",services},"Al terminar, vas a poder conectar tu cuenta de Google.",googleStep)
 };
@@ -290,11 +304,47 @@ function googleStep(){
  $("adsnote").hidden=!services.includes("ads");
  show(1);$("connect").textContent="Conectar "+names[services[0]]+" →";
 }
+function maintenance(options,preferred){
+ const box=$("maintenance"),select=$("target");
+ if(!options?.length){box.hidden=true;return}
+ box.hidden=false;$("freshSetup").hidden=true;
+ select.replaceChildren(...options.map((o,i)=>new Option(o.name+" · "+(o.version||"pendiente"),i)));
+ select.selectedIndex=Math.max(0,options.findIndex(o=>o.name===preferred));
+ function refresh(){
+  const o=options[select.selectedIndex];
+  $("details").textContent=o.interrupted||!o.version?"Actualización incompleta. Restaurá el respaldo antes de continuar.":"Se instalará el paquete de esta descarga. "+(o.backup?"Hay un respaldo de la versión "+o.backup+".":"");
+  $("restore").hidden=!o.backup;
+  $("update").hidden=$("repair").hidden=o.interrupted||!o.version;
+  $("stopped").checked=false;$("updatedModule").textContent="";
+ }
+ select.onchange=refresh;refresh();
+ function run(op){
+  if(!$("stopped").checked)return statusText("Primero cerrá los clientes y marcá la casilla.","error");
+  const o=options[select.selectedIndex];
+  return action({op,id:o.id,confirm:true},"Preparando el entorno…",d=>{
+   maintenance(d.options,o.name);$("updatedModule").textContent=d.message
+  });
+ }
+ $("update").onclick=$("repair").onclick=()=>run("update");
+ $("restore").onclick=()=>run("restore");
+ function choose(add){
+  box.hidden=true;$("pending").hidden=true;$("freshSetup").hidden=false;
+  const ads=options[select.selectedIndex].kind==="ads";
+  document.querySelectorAll("#freshSetup input").forEach(e=>e.checked=add?(ads?e.value!=="ads":e.value==="ads"):e.value==="ads");
+  if(add){
+   $("all").hidden=true;
+   document.querySelector("#freshSetup h1").textContent="Elegí solo los servicios que faltan";
+   document.querySelector("#freshSetup p").textContent="Se agregarán en un perfil independiente. Podés usar tu cliente OAuth de escritorio existente. Tu perfil actual queda intacto.";
+  }
+ }
+ $("add").onclick=()=>choose(true);$("another").onclick=()=>choose(false);
+}
 if(token)action({op:"pending"},"Buscando instalaciones pendientes…",d=>{
+ maintenance(d.options);
  if(!d.name)return;
  $("pending").hidden=false;$("freshSetup").hidden=true;
  $("found").textContent="Retomá "+d.name+" sin volver a descargar los paquetes. Todavía falta autorizar tu cuenta.";
- $("fresh").onclick=()=>{$("pending").hidden=true;$("freshSetup").hidden=false};
+ $("fresh").onclick=()=>{$("maintenance").hidden=true;$("pending").hidden=true;$("freshSetup").hidden=false};
  $("resume").onclick=()=>{
   services=["ads","gtm","ga4"];
   return action({op:"resume",name:d.name},"Recuperando el perfil…",googleStep)

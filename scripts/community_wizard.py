@@ -501,6 +501,7 @@ def pending_profile():
     if os.name != "posix":
         return None
     accepted = {
+        "4dd61b52095e13dd9435f4652869e331b4ace6123f7b8bafbe76a181a8688a53",
         hashlib.sha256(HERE.read_bytes()).hexdigest(),
         "44bc9fa1d9a4e2ad5fd94451a0249ff0b6374381b45a654d015003f313f98832",
         "c7db1ce988b6e04f441aaceb6e4d78d326e2cf93bd105f18adb576a12c3b3308",
@@ -570,8 +571,285 @@ def claim_profile(home):
     return handle
 
 
+def locations():
+    base = Path.home()
+    for parent, names in (
+        (".google_ads_mcp_lab", ["venv"]),
+        ("MCP-Google-Ads", ["venv", ".venv"]),
+        (".google-community-mcp-rc019", ["ads", "measurement"]),
+        (".google-community-mcp", ["ads", "measurement"]),
+        ("Projects/MCP-Google-Ads-Measurement/suite/measurement_ops", [".venv-mops"]),
+    ):
+        for name in names:
+            yield (
+                base / parent / name,
+                "measurement" if name in ("measurement", ".venv-mops") else "ads",
+            )
+    for parent in base.glob("google-mcp-????????"):
+        if (
+            re.fullmatch(r"google-mcp-[a-z0-9_]{8}", parent.name)
+            and (parent / "profile.json").is_file()
+        ):
+            for kind in ("ads", "measurement"):
+                yield parent / kind, kind
+
+
+def client_locations():
+    config = claude_path()
+    if not config or not config.is_file() or config.is_symlink():
+        return
+    try:
+        if config.stat().st_size > 2**20:
+            return
+        servers = json.loads(config.read_text(encoding="utf-8")).get("mcpServers", {})
+        for name, item in servers.items():
+            if not isinstance(item, dict) or name not in (
+                "google-ads",
+                "google-ads-editor",
+                "community-ads",
+                "community-ads-editor",
+                "community-measurement",
+            ):
+                continue
+            exe = Path(item.get("command", ""))
+            path = exe.parent.parent
+            if (
+                not exe.is_absolute()
+                or not path.is_relative_to(Path.home())
+                or ".." in path.parts
+            ):
+                continue
+            if path.name not in (
+                "venv",
+                ".venv",
+                "ads",
+                "measurement",
+                ".venv-mops",
+            ) or exe != python_for(path.parent, path.name):
+                continue
+            yield path, "measurement" if name == "community-measurement" else "ads"
+    except (AttributeError, OSError, ValueError, TypeError):
+        return
+
+
+def trusted_dir(path):
+    if not path.is_dir() or path.resolve() != path.absolute():
+        return False
+    if os.name == "posix":
+        s = path.stat()
+        return s.st_uid == os.getuid() and not s.st_mode & 0o022
+    return True
+
+
+def installed_version(path, kind):
+    if (
+        not trusted_dir(path)
+        or not (path / "pyvenv.cfg").is_file()
+        or not python_for(path.parent, path.name).is_file()
+    ):
+        return None
+    package = "google_ads_mcp" if kind == "ads" else "mkt_measurement_ops"
+    pattern = "Lib/site-packages/" if os.name == "nt" else "lib/python*/site-packages/"
+    matches = list(path.glob(pattern + package + "-*.dist-info"))
+    if len(matches) == 1 and trusted_dir(matches[0]):
+        version = matches[0].name[len(package) + 1 : -10]
+        if re.fullmatch(r"[a-zA-Z0-9.+_-]{1,48}", version):
+            return version
+    return None
+
+
+def inventory():
+    for path, kind in dict.fromkeys((*locations(), *client_locations())):
+        try:
+            if (
+                not trusted_dir(path.parent)
+                or path == Path(sys.prefix)
+                or path in ROOT.parents
+            ):
+                continue
+            history = path.parent / (".backup-" + path.name)
+            if history.is_symlink() or (history.exists() and not trusted_dir(history)):
+                continue
+            if path.is_symlink() or (path.exists() and not trusted_dir(path)):
+                continue
+            backup = installed_version(history / "original", kind)
+            version = installed_version(path, kind)
+            interrupted = bool(backup and (history / "incomplete").exists())
+            if not backup and not version:
+                continue
+            fingerprint = (
+                str(path),
+                kind,
+                version,
+                backup,
+                interrupted,
+                path.stat().st_ino if path.exists() else None,
+                history.stat().st_ino if history.exists() else None,
+            )
+            yield fingerprint
+        except (OSError, RuntimeError):
+            continue
+
+
+def maintenance_options(wizard):
+    wizard.targets = {secrets.token_hex(12): entry for entry in inventory()}
+    return [
+        {
+            "id": key,
+            "name": str(Path(path).relative_to(Path.home())),
+            "kind": kind,
+            "version": version,
+            "backup": backup,
+            "interrupted": interrupted,
+        }
+        for key, (
+            path,
+            kind,
+            version,
+            backup,
+            interrupted,
+            *_,
+        ) in wizard.targets.items()
+    ]
+
+
+def validate_package(path, kind):
+    import tomllib
+
+    source = ROOT if kind == "ads" else ROOT / "suite/measurement_ops"
+    version = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf8"))[
+        "project"
+    ]["version"]
+    if installed_version(path, kind) != version:
+        raise SetupError("La versión instalada no coincide con la descarga.")
+    package = "google_ads_mcp" if kind == "ads" else "mkt_measurement_ops"
+    code = f"""import sys, pathlib
+from {package} import server
+if not callable(server.main) or not pathlib.Path(server.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve()):
+    raise RuntimeError()
+"""
+    with tempfile.TemporaryDirectory() as empty:
+        subprocess.run(
+            [python_for(path.parent, path.name), "-I", "-c", code],
+            check=True,
+            env=environment()
+            | {"HOME": empty, "USERPROFILE": empty, "READ_ONLY": "true"},
+            cwd=empty,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=90,
+        )
+
+
+def restore_environment(path, history):
+    original = history / "original"
+    if path.exists():
+        path.rename(history / ("replaced-" + secrets.token_hex(6)))
+    original.rename(path)
+    history.rename(
+        history.with_name(history.name + "-archived-" + secrets.token_hex(6))
+    )
+
+
+def maintain(wizard, request):
+    target = wizard.targets.get(request.get("id"))
+    if not target or request.get("confirm") is not True:
+        raise SetupError("Elegí una instalación y confirmá el cierre de los clientes.")
+    location, kind, version, backup, interrupted, *_ = target
+    path = Path(location)
+    history = path.parent / (".backup-" + path.name)
+    lockpath = path.parent / (".maintenance-" + path.name)
+    if lockpath.is_symlink():
+        raise SetupError("No se pudo verificar la carpeta.")
+    with lockpath.open("a+b") as lock:
+        try:
+            if os.name == "posix":
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            else:
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise SetupError("Ya hay una actualización en curso.") from None
+        if target not in inventory():
+            raise SetupError("La instalación cambió. Volvé a abrir el asistente.")
+        if request["op"] == "restore":
+            if not backup:
+                raise SetupError("No hay un respaldo disponible.")
+            restore_environment(path, history)
+            return "Restauramos el entorno anterior. Volvé a abrir tu cliente MCP."
+        if not version or interrupted:
+            raise SetupError(
+                "La actualización se interrumpió. Restaurá el respaldo primero."
+            )
+        import tomllib
+
+        source = ROOT if kind == "ads" else ROOT / "suite/measurement_ops"
+        requested = tomllib.loads(
+            (source / "pyproject.toml").read_text(encoding="utf8")
+        )["project"]["version"]
+        if not re.fullmatch(r"\d+\.\d+\.\d+", version) or tuple(
+            map(int, version.split("."))
+        ) > tuple(map(int, requested.split("."))):
+            raise SetupError(
+                "La versión instalada es posterior o no es comparable. Revisá la descarga."
+            )
+        wizard.report("Guardando el entorno anterior")
+        if history.exists():
+            history.rename(
+                history.with_name(history.name + "-archived-" + secrets.token_hex(6))
+            )
+        history.mkdir(mode=0o700)
+        (history / "incomplete").touch()
+        original = history / "original"
+        try:
+            shutil.copytree(path, history / "candidate", symlinks=True)
+        except OSError:
+            shutil.rmtree(history, ignore_errors=True)
+            raise SetupError(
+                "No se pudo preparar la copia. Revisá el espacio libre y los permisos."
+            ) from None
+        path.rename(original)
+        try:
+            (history / "candidate").rename(path)
+            source, extras = (
+                (ROOT, "auth")
+                if kind == "ads"
+                else (ROOT / "suite/measurement_ops", "oauth,web")
+            )
+            exe = python_for(path.parent, path.name)
+            for args, label in (
+                (
+                    ["install", "--no-compile", f"{source}[{extras}]"],
+                    "Actualizando paquetes",
+                ),
+                (["check"], "Comprobando dependencias"),
+            ):
+                wizard.report(label)
+                pip_step(history, exe, args, label)
+            wizard.report("Verificando la versión y el inicio del módulo")
+            validate_package(path, kind)
+            (history / "incomplete").unlink()
+        except Exception as exc:  # noqa: BLE001 - restore on any package or verification error
+            restore_environment(path, history)
+            detail = (
+                str(exc)
+                if isinstance(exc, SetupError)
+                else "Falló la copia o la verificación."
+            )
+            raise SetupError(
+                detail + " Restauramos el entorno anterior. Volvé a abrir el asistente."
+            ) from None
+    return (
+        "Paquete verificado. Volvé a abrir tu cliente y probá una consulta de lectura."
+    )
+
+
 class Wizard:
     def __init__(self):
+        self.targets = {}
         self.home = None
         self.connected = {}
         self.profile = None
@@ -600,7 +878,13 @@ class Wizard:
         op = request["op"]
         if op == "pending" and self.home is None:
             self.candidate = pending_profile()
-            return {"name": self.candidate.name if self.candidate else None}
+            return {
+                "name": self.candidate.name if self.candidate else None,
+                "options": maintenance_options(self),
+            }
+        if op in ("update", "restore") and self.home is None:
+            message = maintain(self, request)
+            return {"message": message, "options": maintenance_options(self)}
         if op == "resume" and self.home is None:
             if (
                 not self.candidate

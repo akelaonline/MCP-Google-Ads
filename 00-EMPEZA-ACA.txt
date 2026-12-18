@@ -10,7 +10,11 @@ Linux     Desde esta carpeta, ejecutá python3 -I scripts/community_wizard.py
 Si macOS no puede verificar el archivo, leé la sección de Mac en docs/ASISTENTE.md
 antes de decidir si querés abrirlo. No desactives las protecciones del equipo.
 
-Si el asistente reconoce tu instalación anterior, pulsá “Continuar con Google”.
+Si ya usabas el MCP, elegí el módulo detectado. Cerrá los clientes y los túneles
+que lo usan y pulsá “Actualizar mi instalación”. Podés restaurar el respaldo.
+Para sumar otro servicio por separado, pulsá “Agregar servicios”.
+
+Si te quedó una instalación pendiente, pulsá “Continuar con Google”.
 Así retomás el paso de autorización sin volver a instalar los paquetes.
 
 Para una instalación nueva, pulsá “Instalar Ads, Tag Manager y Analytics”.
