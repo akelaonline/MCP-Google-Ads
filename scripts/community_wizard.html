@@ -29,6 +29,9 @@ a{color:#194ba9}details{margin-top:19px}summary{cursor:pointer;font-weight:600}p
 #manual input{width:100%;border:1px solid #b8c5de;border-radius:9px;font:inherit;padding:10px}
 #manual summary{color:#194ba9}#file{font-size:14px;padding:10px}
 progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;margin:24px 0 10px}#elapsed{font-variant-numeric:tabular-nums;font-size:14px}#all{width:100%;justify-content:center}
+#wrong{background:#fff6ef;border:1px solid #df9874;border-radius:12px;padding:16px;margin:12px 0}
+#wrong h2{color:#962800;margin:0 0 8px}#wrong p{margin:6px 0 12px}
+#wrong button{margin:6px 0 12px}#wrong a{display:inline-block}
 </style></head>
 <body><header><b>Google MCP <span> / Community</span></b><small><i></i>Sesión local</small></header>
 <main>
@@ -104,8 +107,15 @@ progress{width:100%;accent-color:#2356cc}#stage{font-weight:600;color:#194ba9;ma
 <div id="sources">
 <div id="drop">
 <b>Arrastrá acá tu archivo JSON</b>
-<p>En Mac, abrí Finder y soltá el archivo dentro del recuadro. También podés elegirlo con el botón.</p>
+<p>Buscá en Descargas el JSON de <b>Aplicación de escritorio</b>. Suele empezar con <b>client_secret_</b>. Podés arrastrarlo o elegirlo con el botón. Evitá mostrar su contenido en capturas.</p>
 <input id="file" type="file" accept=".json,application/json" aria-label="Archivo OAuth de escritorio">
+</div>
+<div id="wrong" hidden role="alert" tabindex="-1">
+<h2 id="reason"></h2>
+<p>El paso queda pendiente. Elegí el JSON de tu cliente OAuth de <b>Aplicación de escritorio</b>. Podés seguir acá sin reinstalar.</p>
+<button id="replaceFile">Elegir otro JSON</button>
+<p>Si ya tenés el ID y el secreto de escritorio, usá la opción sin archivo de abajo.</p>
+<a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noreferrer">Buscar o crear mi cliente en Google Cloud ↗</a>
 </div>
 <details id="manual">
 <summary>Ingresar ID y secreto sin archivo</summary>
@@ -177,7 +187,17 @@ $("back").onclick=()=>guide(step-1);
 $("next").onclick=()=>guide(step+1);
 $("help").onclick=()=>guide(0);
 let clientRaw="",reading=false;
+function rejectFile(message){
+ $("reason").textContent=message;
+ $("wrong").hidden=false;
+ $("wrong").focus();
+ $("wrong").scrollIntoView({block:"center"});
+ statusText("");
+}
+$("replaceFile").onclick=()=>$("file").click();
 function resetClient(){
+ $("wrong").hidden=true;
+ statusText("");
  clientRaw="";
  $("connect").hidden=true;
  $("checked").textContent="";
@@ -191,21 +211,30 @@ async function inspect(raw){
   clearInputs();
   $("manual").open=false;
   $("checked").textContent="✓ Formato válido. Ahora autorizá el acceso en Google.";
+  $("wrong").hidden=true;
   $("connect").hidden=false;
+  $("connect").scrollIntoView({block:"center"});
  });
 }
 async function readClient(file){
  if(reading||$("file").disabled||connected.length)return;
  resetClient();
  clearInputs();
- if(!file||!file.size||file.size>32768)return statusText("Elegí un único JSON de escritorio de hasta 32 KB.","error");
+ if(!file||!file.size||file.size>32768)return rejectFile("Elegí un único JSON de escritorio de hasta 32 KB.");
  reading=true;
  let timer;
  try{
   statusText("Leyendo el archivo local…","busy");
   const raw=await Promise.race([file.text(),new Promise((_,reject)=>{timer=setTimeout(reject,10000)})]);
+  let doc;
+  try{doc=JSON.parse(raw)}catch{return rejectFile("El archivo no contiene JSON válido.")}
+  if(doc?.type==="service_account"||doc?.private_key)return rejectFile("Elegiste una clave de cuenta de servicio.");
+  if(doc?.web)return rejectFile("Elegiste un cliente web.");
+  if(doc?.refresh_token||doc?.type==="authorized_user")return rejectFile("Elegiste una sesión guardada.");
+  if(!doc?.installed)return rejectFile("Este JSON no contiene un cliente de escritorio.");
   await inspect(raw);
- }catch{statusText("No se pudo leer el archivo. Descargalo en tu equipo o usá la opción sin archivo.","error")}
+  if(!clientRaw && $("msg").className==="error")rejectFile($("msg").textContent);
+ }catch{rejectFile("No se pudo leer el archivo. Descargalo en tu equipo o usá la opción sin archivo.")}
  finally{clearTimeout(timer);reading=false}
 }
 $("file").onchange=()=>readClient($("file").files[0]);
